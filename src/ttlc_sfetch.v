@@ -126,12 +126,15 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 1)
             S_CMD:                                // 32 bits on SD0, a bit per SCK
             begin
                cs_n <= 1'b0;
-               sck  <= !sck;
-               if (sck)
-               begin
-                  cnt <= cnt + 1'b1;
-                  if (cnt == 6'd31)
-                     state <= S_DUMMY;
+               if (!cs_n)                         // CS low a clock before the first SCK (tSLCH):
+               begin                              // the flash on the FPGA breakout missed the
+                  sck <= !sck;                    // command when they moved together
+                  if (sck)
+                  begin
+                     cnt <= cnt + 1'b1;
+                     if (cnt == 6'd31)
+                        state <= S_DUMMY;
+                  end
                end
             end
             S_DUMMY:                              // eight clocks
