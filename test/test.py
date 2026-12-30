@@ -23,12 +23,41 @@ def load(dut, path):
     return len(words)
 
 
+async def init_flops(dut):
+    """Gate level: every flop's Q set to a pseudo-random value at time 0 (GL_INIT_SEED, default 1;
+    0 = all zeros) in place of the X the netlist powers up with.  Without it the reset never
+    takes in the simulation: Yosys/ABC build a reset flop's next state as a function of the
+    flop itself (cnt3 ? !B : A), which 4-state logic cannot resolve from X although every real
+    value of the flop gives 0 - l3's cnt[3] stayed X forever and poisoned the fetch.  A real
+    flop powers up 0 or 1, so a random start is the honest model; two seeds show the reset
+    works from different states.  At RTL the sub-blocks have no Q pin: nothing happens."""
+    import random
+    seed = int(os.environ.get("GL_INIT_SEED", "1"))
+    rnd = random.Random(seed)
+    n = 0
+    for h in dut.user_project:
+        try:
+            q = h.Q
+        except AttributeError:
+            continue
+        try:
+            q.value = rnd.getrandbits(1) if seed else 0
+            n += 1
+        except Exception:
+            pass
+    if n:
+        await Timer(1, unit="ns")       # the values settle through the logic before the first clock edge
+        dut._log.info("gate level: %d flops initialized (seed %d)", n, seed)
+
+
 async def start(dut, run=1):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())    # each test's tasks end with it: a clock per test
-    dut.rst_n.value = 0
-    dut.ui_drive.value = run << 7
+    dut.rst_n.value = 0                 # the inputs first and a moment to settle: a clock edge in the same
+    dut.ui_drive.value = run << 7       # timestep as the first input values samples X at gate level
     dut.uio_drive.value = 0
     dut.chain_in.value = 0
+    await init_flops(dut)
+    await Timer(1, unit="ns")
+    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())    # each test's tasks end with it: a clock per test
     await ClockCycles(dut.clk, 5)
     dut.rst_n.value = 1
     await ClockCycles(dut.clk, 2)

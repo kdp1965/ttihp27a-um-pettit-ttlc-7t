@@ -35,7 +35,7 @@ module flash_model #(
   always @(negedge cs_n) begin
     st = 0; bits = 0; drive = 0; cmd = 0; addr = 0; cs_fell = $time;
   end
-  always @(posedge sck) if ($time == cs_fell) begin
+  always @(posedge sck) if ($time == cs_fell && $time != 0) begin   // not the gate-level bench's power-up values at 0
     nsetup = nsetup + 1;
     $display("flash: SCK rose as CS fell at %0t (tSLCH violated)", $time);
   end
