@@ -248,3 +248,31 @@ the player's bitstream was removed from `/bitstreams` (identical to
 `player/fpga/build/tt_um_pettit_adpcm_player.bin`, sha256 checked; `make -C player/fpga
 upload` puts it back) and every upload is hash-checked since.
 
+
+## l8: the macro under the new name (2026-12-30)
+
+- **l8** (`make -C harden harden TAG=l8 OVERLAY=density86.json`: l7's recipe), the first run
+  in this repository, 14 minutes. The same netlist under `tt_um_pettit_ttlc_7t` placed and
+  routed exactly as l7: the 38-iteration router trail (1399 2194 2064 ... 4 4 0), 1891
+  instances, 77.9%, 25902 um of wire, hold +0.108 ns at the fast corner, setup +4.16 ns at
+  20 ns at the slow one, the one typical-corner cap note l7 had, every signoff count 0.
+  `make check RUN=runs/l8` OK; gate level 3/3 from seeds 1 and 2 (155 flops). PROMOTED to
+  `local_build/` (Ken, 2026-12-30: "l8 for ttlc-lite") and copied into the 7T projects
+  tile's `macros/` ([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects):
+  the TTLC-lite in its 1x2 slot, the MicroCPU's 7T port and, until the third 7T design, the
+  Micro ADPCM's in the micro slots).
+- **The bench split** (`test/ttlc_bench.py`, the way the player's was): the program loader, the
+  flop initializer, `start`, `scan_done`, `expect` and the three checks (`check_io`,
+  `check_run_pin`, `check_flash_transactions`) importable by the container's bench; `test.py`
+  is the three tests. The initializer walks into sub-instances (the assembled tile holds the
+  TTLC-lite as the instance `tall`), and the container's bench points it at that instance
+  alone (`FLOP_ROOT`): the tiles it does not select are held in reset without a clock, and a
+  deposit there would stay (the 7T flop model resets on an edge, not a level; the PDK's UDP
+  cell re-drives Q only when its own state changes) - the first assembled-tile run showed
+  the MicroCPU and the ADPCM starting from the values the TTLC-lite's tests had deposited.
+  The flash model now sees SCK only while the tile is out of reset (`tb.v`): the deposit
+  moves the pins at once inside the reset, and when CS fell as SCK rose the model's tSLCH
+  check counted it (once in 6 standalone runs it had not, by the luck of the values). All
+  155 of the TTLC-lite's flops are plain ones (dfxtp/dfxtn: the reset is synchronous), so
+  its reset state can only be read after a few clocks in reset - the container's selection
+  test does that now.

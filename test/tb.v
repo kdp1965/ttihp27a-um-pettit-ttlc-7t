@@ -20,7 +20,7 @@ module tb ();
   wire [3:0] fq;
   flash_model flash (
       .cs_n  (uio_out[0]),
-      .sck   (uio_out[3]),
+      .sck   (uio_out[3] & rst_n),    // SCK once the tile is out of reset: the gate-level bench's power-up deposit moves the pins inside it
       .sd0_in(uio_oe[1] ? uio_out[1] : 1'b1),
       .drive (fdrive),
       .q     (fq)
