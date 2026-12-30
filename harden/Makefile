@@ -68,8 +68,10 @@ clean:
 # The gate-level bench (../test, cocotb from COCOTB) on a run's netlist with the
 # library's Verilog models (the overlay's PDK_ROOT)
 COCOTB ?= $(HOME)/venvs/cocotb/bin
+# (a run hardened under the module's old name, before 2026-12-30: the netlist's module is renamed TOP)
 gl:
-	cp $(RUN)/final/nl/$(TOP).nl.v $(DESIGN)/test/gate_level_netlist.v
+	@test -n "$(wildcard $(RUN)/final/nl/*.nl.v)" || (echo "no final netlist in '$(RUN)'"; exit 1)
+	sed 's/^module  *[A-Za-z_][A-Za-z0-9_]*/module $(TOP)/' $(wildcard $(RUN)/final/nl/*.nl.v) > $(DESIGN)/test/gate_level_netlist.v
 	cd $(DESIGN)/test && PATH=$(COCOTB):$$PATH PDK_ROOT=$(OVERLAY_PDK) PDK=$(PDK) SCL=$(SCL) GATES=yes $(MAKE) -B
 
 # The container's check of a run: the pins and the power straps where its harden/tall_container.py
@@ -79,9 +81,10 @@ TT_VENV ?= $(HOME)/projects/tiny_tapeout/ttihp27a/ttihp27a-um-pettit-flying-pris
 CONTAINER ?= $(abspath ../../ttihp27a-um-pettit-7t-projects)
 TT_PDK_ROOT = $(or $(shell ls -d $(PDK_ROOT)/ciel/ihp-sg13/versions/*/ 2>/dev/null | head -1),$(PDK_ROOT))
 TT_ENV = export PDK_ROOT=$(TT_PDK_ROOT) PDK=$(PDK) PATH=\$$PATH:$(TT_VENV)/bin;
+RUN_TOP = $(basename $(notdir $(wildcard $(RUN)/final/gds/*.gds)))
 check:
-	rm -rf chk && mkdir chk && cp $(RUN)/final/gds/$(TOP).gds $(RUN)/final/lef/$(TOP).lef chk/
-	$(NIX_RUN) "$(TT_ENV) $(TT_VENV)/bin/python $(CONTAINER)/harden/tall_container.py check-tall chk $(TOP)" 2>&1 | tee check-$(notdir $(RUN)).log
+	rm -rf chk && mkdir chk && cp $(RUN)/final/gds/*.gds $(RUN)/final/lef/*.lef chk/
+	$(NIX_RUN) "$(TT_ENV) $(TT_VENV)/bin/python $(CONTAINER)/harden/tall_container.py check-tall chk $(RUN_TOP)" 2>&1 | tee check-$(notdir $(RUN)).log
 
 .PHONY: gl check
 

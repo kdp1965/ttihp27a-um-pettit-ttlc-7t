@@ -6,8 +6,9 @@ continued from that repository's HARDEN.md: the design was sized, written, harde
 tested there as `ttlc/` (the module `tt_um_pettit_ttlc_lite`) on the night of 2026-12-29/30
 and got this repository and its name on 2026-12-30, with its git history. The section below is
 that log's, verbatim, so its paths and commands are the container's at the time: `ttlc/src`
-is `src/` here, `tall/harden/runs/lN` is `harden/runs/lN` (the run directories themselves
-stayed in the container's checkout, gitignored), `make -C tall/harden harden DESIGN=../../ttlc
+is `src/` here, `tall/harden/runs/lN` is `harden/runs/lN` (the run directories and their logs
+moved here on 2026-12-30, gitignored; their views carry the old module name, which `make -C
+harden gl RUN=runs/lN` renames for the bench), `make -C tall/harden harden DESIGN=../../ttlc
 TAG=` is `make -C harden harden TAG=`, `tall/harden/*.json` are `harden/*.json`, and the module
 goes by its old name. The tile's geometry, its first design, the player (the other 1x2
 design, [ttihp27a-um-pettit-adpcm-player-7t](https://github.com/kdp1965/ttihp27a-um-pettit-adpcm-player-7t))
