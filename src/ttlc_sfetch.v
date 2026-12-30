@@ -25,7 +25,7 @@ the jump's target, the return, nopf's zero, or on by one (two over a skipped
 jmp: the fetch sees the jmp opcode and consumes the target word itself).
 ==============================================================================
 */
-module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 2)
+module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 1)
 (
    input  wire            clk,
    input  wire            rst_n,
@@ -72,7 +72,6 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 2)
       if (!rst_n)
       begin
          r_pc     <= {PCW{1'b0}};
-         word     <= 16'h0;
          state    <= S_RESTART;
          cnt      <= 6'd0;
          cs_n     <= 1'b1;
@@ -81,8 +80,6 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 2)
          ex       <= 1'b0;
          tgt      <= 1'b0;
          take_tgt <= 1'b0;
-         for (i = 0; i < DEPTH; i = i + 1)
-            stack[i] <= {PCW{1'b0}};
       end
       else
       begin
@@ -99,8 +96,6 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 2)
             else if (rtn)
             begin
                r_pc       <= stack[0];
-               for (i = 0; i < DEPTH - 1; i = i + 1)
-                  stack[i] <= stack[i + 1];
                state      <= S_RESTART;
                have       <= 1'b0;
             end
@@ -112,12 +107,6 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 2)
                begin
                   tgt      <= 1'b1;               // the next word is the target
                   take_tgt <= jmp;                // taken, or skipped
-                  if (jmp)
-                  begin
-                     for (i = DEPTH - 1; i > 0; i = i - 1)
-                        stack[i] <= stack[i - 1];
-                     stack[0] <= r_pc + 2'd2;
-                  end
                end
             end
          end
@@ -165,7 +154,6 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 2)
                   sck <= !sck;
                   if (sck)
                   begin
-                     word <= {word[11:0], sd_in};
                      cnt  <= cnt + 1'b1;
                      if (cnt[1:0] == 2'd3)
                      begin
@@ -192,5 +180,21 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 2)
             end
          endcase
       end
+   end
+
+   // The data registers, no reset: the word is garbage until have, the stack until a jmp
+   always @(posedge clk)
+   begin
+      if (state == S_DATA && !have && sck)
+         word <= {word[11:0], sd_in};
+      if (ex && !flag_f && !rtn && op_is_jmp && jmp)
+      begin
+         for (i = DEPTH - 1; i > 0; i = i - 1)
+            stack[i] <= stack[i - 1];
+         stack[0] <= r_pc + 2'd2;
+      end
+      else if (ex && !flag_f && rtn)
+         for (i = 0; i < DEPTH - 1; i = i + 1)
+            stack[i] <= stack[i + 1];
    end
 endmodule

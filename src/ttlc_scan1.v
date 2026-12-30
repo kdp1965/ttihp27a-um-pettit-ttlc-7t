@@ -32,12 +32,12 @@ module ttlc_scan1
 (
    input  wire          clk,                 // System clock
    input  wire          rst_n,               // System reset
-   input  wire [2:0]    data_in,             // Serial data inputs
+   input  wire          data_in,             // Serial data input (one lane)
    input  wire [47:0]   output_buffer,       // Input to the module, drives the serial output
    input  wire [1:0]    clk_div,             // Clock division factor control (00: /2, 01: /4, 10: /8, 11: /16)
    input  wire          start,               // Start the I/O transfer
    output reg           io_busy,             // Indicates I/O transfer busy
-   output wire [2:0]    data_out,            // Serial data outputs
+   output wire          data_out,            // Serial data output (one lane)
    output reg           latch,               // Latch signal for external register control
    output reg           shift_clk,           // Shift clock output for external shift registers
    output wire [47:0]   input_buffer         // Output from the module, captures the serial input
@@ -71,7 +71,7 @@ module ttlc_scan1
 
    assign output_vec[0] = output_buffer[15:0];
 //   assign output_idx    = 4'd15 - shift_count;
-   assign data_out[0] = output_vec[0][shift_count];
+   assign data_out = output_vec[0][shift_count];
 
    // State Machine for controlling the process
    // Clock and shift logic
@@ -131,7 +131,7 @@ module ttlc_scan1
                if (!shift_clk && clk_count == 0 && !last_clk)  // Operate on rising edge of shift_clk
                begin  
                   // Shifting input data in, and preparing output data
-                  input_buffer_reg[SEG_WIDTH-1:0]             <= {input_buffer_reg[SEG_WIDTH-2:0], data_in[0]};
+                  input_buffer_reg[SEG_WIDTH-1:0]             <= {input_buffer_reg[SEG_WIDTH-2:0], data_in};
                end
 
                // Update output data at the falling edge of shift_clk

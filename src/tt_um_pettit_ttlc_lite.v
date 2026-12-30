@@ -4,7 +4,7 @@ tt_um_pettit_ttlc_lite.v:  The sizing top of a TTLC for the 1x2 micro tile
 (2026-12-29): the MC14500B (the LISA repo's mc14500b.v), the streaming fetch
 from the QSPI Pmod's flash on uio[5:0], one 74HC595 / 74HC165 chain (16
 outputs, 16 inputs) on uo[2:0] / ui[0], 32 storage bits, the ui pins as
-direct inputs and five storage bits on uo[7:3].  Not tested; synthesized for
+direct inputs and five direct output flops (read back) on uo[7:3].  Not tested; synthesized for
 its area.
    ui[0]    chain data in           uo[0]  chain data out
    ui[7]    run (the TTLC halts low) uo[1]  shift clock
@@ -16,10 +16,9 @@ module tt_um_pettit_ttlc_lite
 (
    input  wire [7:0] ui_in,
    output wire [7:0] uo_out,
-   input  wire [7:0] uio_in,
-   output wire [7:0] uio_out,
-   output wire [7:0] uio_oe,
-   input  wire       ena,
+   input  wire [5:0] uio_in,          // the tall tile's uio pins: 0-5
+   output wire [5:0] uio_out,
+   output wire [5:0] uio_oe,
    input  wire       clk,
    input  wire       rst_n
 );
@@ -29,7 +28,7 @@ module tt_um_pettit_ttlc_lite
    wire [13:0] pc;
    wire        cs_n, sck, sd0_out, sd0_oe;
    wire [15:0] output_pins, input_pins;
-   wire [7:0]  port_out;
+   wire [4:0]  port_out;
    wire        io_busy, scan_out, scan_latch, scan_clk;
    reg         scan_pend;
 
@@ -47,7 +46,7 @@ module tt_um_pettit_ttlc_lite
       .JMP(JMP), .RTN(RTN), .FLAG_O(FLAG_O), .FLAG_F(FLAG_F)
    );
 
-   ttlc_sfetch #(.PCW(14), .BASE(9'h000), .DEPTH(2)) i_fetch
+   ttlc_sfetch #(.PCW(14), .BASE(9'h000), .DEPTH(1)) i_fetch
    (
       .clk(clk), .rst_n(rst_n), .run(core_run), .jmp(JMP), .rtn(RTN), .flag_f(FLAG_F),
       .inst(inst), .ready(ready), .exec(exec), .pc(pc),
@@ -64,12 +63,12 @@ module tt_um_pettit_ttlc_lite
 
    ttlc_scan1 i_scan
    (
-      .clk(clk), .rst_n(rst_n), .data_in({2'b00, ui_in[0]}), .output_buffer(output_pins),
-      .clk_div(2'b01), .start(FLAG_O), .io_busy(io_busy), .data_out({scan_out}),
+      .clk(clk), .rst_n(rst_n), .data_in(ui_in[0]), .output_buffer(output_pins),
+      .clk_div(2'b01), .start(FLAG_O), .io_busy(io_busy), .data_out(scan_out),
       .latch(scan_latch), .shift_clk(scan_clk), .input_buffer(input_pins)
    );
 
-   assign uo_out  = {port_out[4:0], scan_latch, scan_clk, scan_out};
-   assign uio_out = {2'b00, 1'b0, 1'b0, sck, 1'b0, sd0_out, cs_n};
-   assign uio_oe  = {2'b00, 1'b0, 1'b0, 1'b1, 1'b0, sd0_oe, 1'b1};
+   assign uo_out  = {port_out, scan_latch, scan_clk, scan_out};
+   assign uio_out = {2'b00, sck, 1'b0, sd0_out, cs_n};
+   assign uio_oe  = {2'b00, rst_n, 1'b0, sd0_oe & rst_n, rst_n};   // all inputs in reset
 endmodule
