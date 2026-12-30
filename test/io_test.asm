@@ -1,7 +1,7 @@
 ; The bench's program: the chain's inputs and the direct inputs to the outputs through
 ; every instruction class, a subroutine (the 1-deep stack), a skipped and a taken jump.
 ;   out0 = in0 & in1      out1 = in2 | in3      out2 = in4 xnor in5    out7 = in6
-;   out14 = D0 (read back)  out15 = in15 (through S0)   D0 = ui1   D1 = !ui2
+;   out14 = S0 (read back)  out15 = in15 (through S5)   S0 = ui1   S1 = !ui2  (S0-S4 = uo[7:3])
         IEN  ONE
         OEN  ONE
         LD   IN0
@@ -11,14 +11,14 @@
         OR   IN3
         STO  OUT1
         LD   P1
-        STO  D0
-        LD   P2
-        STOC D1
-        LD   IN15
         STO  S0
-        LD   S0
+        LD   P2
+        STOC S1
+        LD   IN15
+        STO  S5
+        LD   S5
         STO  OUT15
-        LD   D0
+        LD   S0
         STO  OUT14
         JMP  sub
         LD   IN6
