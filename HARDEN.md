@@ -298,3 +298,24 @@ upload` puts it back) and every upload is hash-checked since.
   includes the lanes). Gate level 3/3 (155 flops). The projects tile's chain on its c8 with
   l9: check OK, LVS match, precheck passed, gate level 6/6. NOT promoted: `local_build/`
   is l8 until Ken's word.
+
+## l10: eight direct flops (2026-12-30, branch tall-v2)
+
+- **The change** (Ken: "since it routes more easily with metal 4 added, let's see if we can
+  expand the 5 output flops to 8 to round out the decoding there and give us the 3 extra
+  storage flops ... they just won't have any representation on actual outputs"):
+  `ttlc_io_lite.v`'s `direct` is 8 bits, selected by address[6:3] = 1100 alone (0x60 -
+  0x67; the `!(address[2] && (address[1] || address[0]))` term that cut the range at 0x64
+  is gone), D0-4 still the pins uo[7:3], D5-7 storage only; reset clears all eight. The
+  assembler knows D0-7; `io_test.asm` stores ui3 into D7 and !ui4 into D5 and reads them
+  back onto out13 / out12 (`io_test_alias.asm` does the same through S7 / S6, so the
+  DIRECT_FLOPS=0 variant's bench still agrees); the bench's and `board_ttlc.py`'s truth
+  table have the two new outputs. RTL 3/3 in both variants.
+- **l10** (`make -C harden harden TAG=l10 OVERLAY=density86.json`: l9's recipe, 13
+  minutes): clean in 5 router iterations (533 481 499 1 0). 1931 instances (l9 1905: the
+  three flops and their muxes), 76.9%, 21470 um of wire (l9 23707: another draw, not a
+  trend), hold +0.120 ns at the fast corner, setup +4.60 ns at 20 ns at the slow one, every
+  signoff count 0; Metal2 72.5% / Metal3 45.7% / Metal4 14.6% at global routing, 309 Metal4
+  segments, none in a lane. 158 flops. `make check RUN=runs/l10` OK; gate level 3/3 from
+  seeds 1 and 2. The projects tile's chain on its c8 with l10: its HARDEN.md. NOT
+  promoted: `local_build/` is l8 until Ken's word.

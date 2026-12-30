@@ -114,7 +114,7 @@ def direct():
 def expect(chain_in, ui):
     i = lambda b: (chain_in >> b) & 1
     u = lambda b: (ui >> b) & 1
-    out = (i(0) & i(1)) | ((i(2) | i(3)) << 1) | ((1 ^ i(4) ^ i(5)) << 2) | (i(6) << 7) | (u(1) << 14) | (i(15) << 15)
+    out = (i(0) & i(1)) | ((i(2) | i(3)) << 1) | ((1 ^ i(4) ^ i(5)) << 2) | (i(6) << 7) | ((1 ^ u(4)) << 12) | (u(3) << 13) | (u(1) << 14) | (i(15) << 15)
     return out, u(1) | ((1 ^ u(2)) << 1)
 
 set_pattern(0, 0)

@@ -43,11 +43,13 @@ aligned to powers of two so the decode is a few bits wide:
    0x48          RR
    0x49          constant 0
    0x4A          constant 1
-   0x60 - 0x64   the five direct outputs, uo[7:3]
+   0x60 - 0x67   the eight direct flops: D0-4 are the direct outputs uo[7:3],
+                 D5-7 three more storage bits with no pin (the decode rounded
+                 out to eight, Ken 2026-12-30: the tile has the room)
 
-DIRECT_FLOPS 1 (the design): the direct outputs are their own flops at
-0x60 - 0x64 and read back there.  DIRECT_FLOPS 0 (the l3 sizing variant):
-storage bits 0-4 are doubled onto the pins and 0x60 - 0x64 read 0.
+DIRECT_FLOPS 1 (the design): the direct flops are their own flops at
+0x60 - 0x67 and read back there.  DIRECT_FLOPS 0 (the l3 sizing variant):
+storage bits 0-4 are doubled onto the pins and 0x60 - 0x67 read 0.
 Everything else reads 0.  The outputs, the storage bits and the direct flops
 clear on reset.
 ==============================================================================
@@ -55,7 +57,7 @@ clear on reset.
 module ttlc_io_lite
 #(
    parameter STORAGE      = 32,              // Storage bits: 32 or 16
-   parameter DIRECT_FLOPS = 1                // uo[7:3]: their own flops (1) or storage bits 0-4 (0)
+   parameter DIRECT_FLOPS = 1                // uo[7:3]: their own flops, eight at 0x60 (1) or storage bits 0-4 (0)
 )
 (
    input  wire          clk,                 // System clock
@@ -75,15 +77,14 @@ module ttlc_io_lite
    localparam SW = STORAGE == 16 ? 4 : 5;
 
    reg  [STORAGE-1:0]   sto;                 // The storage bits
-   reg  [4:0]           direct;              // The direct output flops
-   wire                 direct_sel;          // A direct output addressed (0x60 - 0x64)
+   reg  [7:0]           direct;              // The direct flops: [4:0] the pins, [7:5] storage only
+   wire                 direct_sel;          // A direct flop addressed (0x60 - 0x67)
 
-   // 0x60 - 0x64: address[6:3] = 1100 and address[2:0] = 0..4
-   assign direct_sel = DIRECT_FLOPS != 0 && address[6:3] == 4'b1100 &&
-                       !(address[2] && (address[1] || address[0]));
+   // 0x60 - 0x67: address[6:3] = 1100
+   assign direct_sel = DIRECT_FLOPS != 0 && address[6:3] == 4'b1100;
 
    // The direct output pins: the flops, or storage bits 0-4 in the sizing variant
-   assign port_out   = DIRECT_FLOPS != 0 ? direct : sto[4:0];
+   assign port_out   = DIRECT_FLOPS != 0 ? direct[4:0] : sto[4:0];
 
    /*
    =============================================================
@@ -103,7 +104,7 @@ module ttlc_io_lite
          2'b10:   data_out = address[3] ? (address[1] ? 1'b1 : (address[0] ? 1'b0 : rr_value)) :
                                           port_in[address[2:0]];
 
-         // 0x60 - 0x64 the direct output flops; everything else reads 0
+         // 0x60 - 0x67 the direct flops; everything else reads 0
          default: data_out = direct_sel ? direct[address[2:0]] : 1'b0;
       endcase
    end
@@ -119,7 +120,7 @@ module ttlc_io_lite
       begin
          output_pins <= 16'h0;
          sto         <= {STORAGE{1'b0}};
-         direct      <= 5'h0;
+         direct      <= 8'h0;
       end
       else if (mem_write)
       begin
@@ -131,7 +132,7 @@ module ttlc_io_lite
          else if (address[6:5] == 2'b01)
              sto[address[SW-1:0]] <= data_in;
 
-         // 0x60 - 0x64 the direct output flops
+         // 0x60 - 0x67 the direct flops
          else if (direct_sel)
              direct[address[2:0]] <= data_in;
       end

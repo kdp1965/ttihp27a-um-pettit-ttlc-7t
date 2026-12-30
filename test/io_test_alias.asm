@@ -2,6 +2,7 @@
 ; every instruction class, a subroutine (the 1-deep stack), a skipped and a taken jump.
 ;   out0 = in0 & in1      out1 = in2 | in3      out2 = in4 xnor in5    out7 = in6
 ;   out14 = S0 (read back)  out15 = in15 (through S5)   S0 = ui1   S1 = !ui2  (S0-S4 = uo[7:3])
+;   out13 = S7 = ui3   out12 = S6 = !ui4   (storage bits where io_test.asm uses D7 and D5)
         IEN  ONE
         OEN  ONE
         LD   IN0
@@ -20,6 +21,14 @@
         STO  OUT15
         LD   S0
         STO  OUT14
+        LD   P3
+        STO  S7
+        LD   P4
+        STOC S6
+        LD   S7
+        STO  OUT13
+        LD   S6
+        STO  OUT12
         JMP  sub
         LD   IN6
         SKZ

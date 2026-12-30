@@ -11,7 +11,8 @@ micro tile of a custom shape: the MC14500B industrial control unit (one bit, six
 instructions, the LISA repository's `mc14500b.v` unchanged), its program streamed from the
 flash of the Tiny Tapeout QSPI Pmod one 16-bit word per instruction, a bit-addressed I/O
 space of 16 outputs and 16 inputs on one 74HC595 / 74HC165 chain, 32 storage bits, six
-direct inputs, five direct outputs with readback, and a one-deep subroutine stack. The tile
+direct inputs, eight direct flops with readback (five of them the direct outputs), and a
+one-deep subroutine stack. The tile
 is the **1x2 micro tile** of Ken's 7T projects container
 ([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects),
 a 1x1 Tiny Tapeout tile for ttihp27a built like the shuttle's micro tile container, whose left
@@ -39,7 +40,7 @@ host programs the flash then.
 | `ui[6:1]` | direct inputs (the map's P1-P6) |
 | `ui[7]` | run |
 | `uo[0]`, `uo[1]`, `uo[2]` | chain data out (to the 74HC595s), shift clock, latch |
-| `uo[7:3]` | direct outputs D0-D4 (their own flops, read back at 0x60-0x64) |
+| `uo[7:3]` | direct outputs D0-D4 (their own flops, read back at 0x60-0x64; D5-D7 at 0x65-0x67 are three more storage bits with no pin) |
 | `uio[0]` CS, `uio[1]` SD0, `uio[2]` SD1, `uio[3]` SCK, `uio[4]` SD2, `uio[5]` SD3 | the QSPI flash |
 
 ## Hardening

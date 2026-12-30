@@ -6,7 +6,8 @@ sixteen instructions read or write one bit of an I/O space, and whose programs a
 logic of relays written out as loads, ANDs, ORs and stores. It is the Tiny Tapeout Logic
 Controller of Ken's LISA chips cut down to a micro tile: the core, a streaming instruction
 fetch from the flash of the Tiny Tapeout QSPI Pmod, one chain of shift registers for 16
-outputs and 16 inputs, 32 storage bits, six direct inputs and five direct outputs. On the
+outputs and 16 inputs, 32 storage bits, six direct inputs and eight direct flops, five of
+them the direct outputs. On the
 **1x2 micro tile** of the 7T projects container
 ([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects)):
 96.48 x 141.12 um of IHP SG13CMOS5L, two micro tiles high, with `uio[5:0]` for the flash
@@ -61,7 +62,7 @@ The instruction's 8-bit address selects one bit:
 | 0x40 - 0x47 | the eight `ui` pins as read, `P0-7` (`P0` is the chain's data-in pin, `P7` the run pin) |
 | 0x48 | RR |
 | 0x49, 0x4A | constant 0, constant 1 (`IEN ONE`, `OEN ONE` enable everything) |
-| 0x60 - 0x64 | the five direct outputs `uo[7:3]`, `D0-4`: their own flops, read back as written |
+| 0x60 - 0x67 | the eight direct flops `D0-7`, read back as written: `D0-4` are the direct outputs `uo[7:3]`, `D5-7` three more storage bits with no pin (the decode rounded out) |
 
 Anything else reads 0. Outputs, storage and the direct outputs are cleared by reset.
 
@@ -84,7 +85,7 @@ test program runs a pass (three flash transactions and one scan) in 29 us.
 | `ui[6:1]` | direct inputs, `P1-6` |
 | `ui[7]` | run: low holds the core (and no scan starts) |
 | `uo[0]`, `uo[1]`, `uo[2]` | chain data out (to the first 74HC595), shift clock, latch |
-| `uo[7:3]` | direct outputs `D0-4` |
+| `uo[7:3]` | direct outputs `D0-4` (`D5-7` have no pin) |
 | `uio[0]` CS, `uio[1]` SD0, `uio[3]` SCK | outputs to the flash (SD0 an input after the address) |
 | `uio[2]`, `uio[4]`, `uio[5]` | SD1, SD2, SD3: inputs |
 | `uio[6]` | the Pmod's first PSRAM's chip select: an output, high at all times |

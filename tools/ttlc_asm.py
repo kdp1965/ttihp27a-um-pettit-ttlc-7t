@@ -6,8 +6,9 @@ One MC14500B instruction per 16-bit word, {0, address[7:0], opcode[3:0]}, big-en
 the image (the fetch takes the first nibble of a word from the high nibble of the lower
 byte).  A JMP takes two words: {0x00, 0xC} and the target's word address.  Lines:
 "[label:] OPCODE [operand] [; comment]"; operands are a number, a label (JMP) or a
-symbol of the I/O map (OUT0-15, IN0-15, S0-31, P0-7, RR, ZERO, ONE, D0-4: the direct
-outputs uo[7:3] with their own flops; in the DIRECT_FLOPS=0 variant S0-S4 drive those pins).
+symbol of the I/O map (OUT0-15, IN0-15, S0-31, P0-7, RR, ZERO, ONE, D0-7: the direct
+flops, D0-4 the outputs uo[7:3] and D5-7 storage only; in the DIRECT_FLOPS=0 variant S0-S4
+drive those pins and D0-7 read 0).
 """
 import re
 import struct
@@ -20,7 +21,7 @@ SYMBOLS.update({"OUT%d" % i: i for i in range(16)})
 SYMBOLS.update({"IN%d" % i: 0x10 + i for i in range(16)})
 SYMBOLS.update({"S%d" % i: 0x20 + i for i in range(32)})
 SYMBOLS.update({"P%d" % i: 0x40 + i for i in range(8)})
-SYMBOLS.update({"D%d" % i: 0x60 + i for i in range(5)})
+SYMBOLS.update({"D%d" % i: 0x60 + i for i in range(8)})
 
 
 def assemble(text):
