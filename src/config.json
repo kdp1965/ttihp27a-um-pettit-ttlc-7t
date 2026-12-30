@@ -26,8 +26,8 @@
   "//": "20: the micro tiles' default, and the container is hardened at 20 too.",
   "CLOCK_PERIOD": 20,
   "//SDC": "base.sdc with the hold uncertainty at 0.05 ns instead of the 0.25 that is right for setup: at 0.25 the post-CTS hold repair put 62 delay cells (900 um2) into the 4877 um2 core (HARDEN.md r1), at 0.1 still 20 (r2)",
-  "PNR_SDC_FILE": "dir::tt_um_pettit_ttlc_lite.sdc",
-  "SIGNOFF_SDC_FILE": "dir::tt_um_pettit_ttlc_lite.sdc",
+  "PNR_SDC_FILE": "dir::tt_pettit_ttlc_7t.sdc",
+  "SIGNOFF_SDC_FILE": "dir::tt_pettit_ttlc_7t.sdc",
   "//EXTRA_EXCLUDED_CELLS": "no delay cell, as on the PDK-cell tile: a hold fix of a few tens of ps is one buf_1 (5.6 um2 in the 7T library), not a delaybuf_1 (8.5 um2)",
   "EXTRA_EXCLUDED_CELLS": ["sg13cmos5l7t_delaybuf_1"],
 

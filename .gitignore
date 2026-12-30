@@ -1,0 +1,30 @@
+.DS_Store
+*.swp
+__pycache__/
+*.pyc
+*.vcd
+*.fst
+*.fst.hier
+# the harden (make -C harden ...): runs, the merged configuration, the template it writes, logs, markers
+harden/runs/
+harden/config_merged.json
+harden/tt_block_tall_pgvdd_7t.def
+harden/chk/
+harden/*.log
+harden/*.out
+harden/*.done
+harden/SECTION.md
+# the PDK overlay (make -C harden pdk)
+pdk/
+# the bench
+test/sim_build/
+test/results.xml
+test/gate_level_netlist.v
+test/*.log
+# the FPGA bitstream (make -C fpga)
+fpga/build/
+# a local symlink to a tt-support-tools checkout
+tt
+# the assembled test programs (make in test/ writes them)
+test/io_test*.bin
+test/io_test*.lst

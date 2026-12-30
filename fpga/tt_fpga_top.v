@@ -24,7 +24,7 @@ module tt_fpga_top (
       .D_IN_0(uio_in)
   );
 
-  tt_um_pettit_ttlc_lite user_project (
+  tt_pettit_ttlc_7t user_project (
       .ui_in  (ui_in),
       .uo_out (uo_out),
       .uio_in (uio_in),

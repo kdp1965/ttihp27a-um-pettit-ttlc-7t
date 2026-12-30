@@ -1,4 +1,4 @@
-# tt_um_pettit_ttlc_lite.sdc - LibreLane's base.sdc (3.1) with one change, the
+# tt_pettit_ttlc_7t.sdc - LibreLane's base.sdc (3.1) with one change, the
 # hold uncertainty.  Used for place-and-route and signoff (src/config.json
 # PNR_SDC_FILE / SIGNOFF_SDC_FILE).
 

@@ -1,6 +1,6 @@
 /*
 ==============================================================================
-tt_um_pettit_ttlc_lite.v:  The sizing top of a TTLC for the 1x2 micro tile
+tt_pettit_ttlc_7t.v:  The sizing top of a TTLC for the 1x2 micro tile
 (2026-12-29): the MC14500B (the LISA repo's mc14500b.v), the streaming fetch
 from the QSPI Pmod's flash on uio[5:0], one 74HC595 / 74HC165 chain (16
 outputs, 16 inputs) on uo[2:0] / ui[0], 32 storage bits, the ui pins as
@@ -12,7 +12,7 @@ its area.
    uio[0] CS0  uio[1] SD0  uio[2] SD1  uio[3] SCK  uio[4] SD2  uio[5] SD3
 ==============================================================================
 */
-module tt_um_pettit_ttlc_lite
+module tt_pettit_ttlc_7t
 #( parameter STORAGE = 32,                  // storage bits (a sizing knob: SYNTH_PARAMETERS)
    parameter DIRECT_FLOPS = 1 )             // uo[7:3]: their own flops at 0x60 (1) or storage bits 0-4 (0, the l3 variant)
 (

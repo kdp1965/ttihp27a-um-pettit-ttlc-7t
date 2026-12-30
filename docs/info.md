@@ -1,0 +1,148 @@
+## How it works
+
+TTLC-lite is a programmable logic controller around the MC14500B, Motorola's one-bit
+"industrial control unit" of 1977: a processor whose whole state is one result bit, whose
+sixteen instructions read or write one bit of an I/O space, and whose programs are the ladder
+logic of relays written out as loads, ANDs, ORs and stores. It is the Tiny Tapeout Logic
+Controller of Ken's LISA chips cut down to a micro tile: the core, a streaming instruction
+fetch from the flash of the Tiny Tapeout QSPI Pmod, one chain of shift registers for 16
+outputs and 16 inputs, 32 storage bits, six direct inputs and five direct outputs. On the
+**1x2 micro tile** of the 7T projects container
+([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects)):
+96.48 x 138.18 um of IHP SG13CMOS5L, two micro tiles high, with `uio[5:0]` for the flash,
+hardened in Michael Bell's seven-track standard cell library (`sg13cmos5l7t`). About 155
+flops and 8640 um2 of cells, 78% of the tile's core.
+
+### The core
+
+The MC14500B (the LISA repository's `mc14500b.v`, unchanged) has a one-bit result register
+RR, an input enable IEN and an output enable OEN, and these instructions, one per word:
+
+| opcode | | |
+|---|---|---|
+| 0 | `NOPO` | no operation; here: scan the chain |
+| 1, 2 | `LD`, `LDC` | RR = the bit, RR = its complement (gated by IEN) |
+| 3, 4 | `AND`, `ANDC` | RR = RR AND the bit / its complement |
+| 5, 6 | `OR`, `ORC` | RR = RR OR the bit / its complement |
+| 7 | `XNOR` | RR = RR XNOR the bit |
+| 8, 9 | `STO`, `STOC` | the bit = RR / its complement (gated by OEN) |
+| A, B | `IEN`, `OEN` | IEN = the bit, OEN = the bit |
+| C | `JMP` | call: the next word is the target; the return address goes on the one-deep stack |
+| D | `RTN` | return to the word after the call |
+| E | `SKZ` | skip the next instruction when RR is 0 (a skipped `JMP` skips its target word too) |
+| F | `NOPF` | no operation; here: start the program over at word 0 |
+
+### The program and the fetch
+
+A program is 16-bit words in the flash, `{0, address[7:0], opcode[3:0]}`, big-endian, one
+instruction each; a `JMP` takes two words, the second the target's word address. The program
+counter is 14 bits (16K words, 32 KB of flash); `tools/ttlc_asm.py` assembles a text program
+into an image (symbols for the whole map: `OUT0-15`, `IN0-15`, `S0-31`, `P0-7`, `RR`, `ZERO`,
+`ONE`, `D0-4`).
+
+The fetch reads the flash with Fast Read Quad Output (command 0x6B, the address `{base,
+pc, 0}`): a command and a 24-bit address on SD0, eight dummy clocks, then a nibble on
+SD3..SD0 every SCK, so the flash streams the program word after word while the program runs
+straight. One word is in flight; SCK runs only while a word is being assembled and stops,
+with CS still low, while the core holds. A `JMP`, a `RTN` or a `NOPF` raises CS and
+re-issues the command at the new address. The fetch has no stack of its own beyond the one
+return address, no cache and no buffer.
+
+### The I/O map
+
+The instruction's 8-bit address selects one bit:
+
+| address | bit |
+|---|---|
+| 0x00 - 0x0F | the 16 outputs: the 74HC595 chain, `OUT0-15` |
+| 0x10 - 0x1F | the 16 inputs: the 74HC165 chain, `IN0-15` |
+| 0x20 - 0x3F | 32 storage bits, `S0-31` |
+| 0x40 - 0x47 | the eight `ui` pins as read, `P0-7` (`P0` is the chain's data-in pin, `P7` the run pin) |
+| 0x48 | RR |
+| 0x49, 0x4A | constant 0, constant 1 (`IEN ONE`, `OEN ONE` enable everything) |
+| 0x60 - 0x64 | the five direct outputs `uo[7:3]`, `D0-4`: their own flops, read back as written |
+
+Anything else reads 0. Outputs, storage and the direct outputs are cleared by reset.
+
+### The chain scan
+
+The 16 outputs and 16 inputs live in two 74HC595 and two 74HC165 shift registers on three
+output pins and one input pin, as on the LISA TTLC's chain board (one of its three lanes).
+`NOPO` runs a scan: a pulse on the latch pin loads the 74HC165s with the inputs, 16 shift
+clocks move the output bits out on `uo[0]` and the input bits in on `ui[0]`, and a second
+latch pulse moves the 74HC595s' new bits to their outputs. The core holds while the scan
+runs, so a program's loop is "compute, `NOPO`, `NOPF`": every pass sees the inputs of its own
+scan and presents its outputs at the end of it. On the FPGA breakout at 24 MHz the 36-word
+test program runs a pass (three flash transactions and one scan) in 29 us.
+
+### Pins
+
+| pin | function |
+|---|---|
+| `ui[0]` | chain data in (from the last 74HC165) |
+| `ui[6:1]` | direct inputs, `P1-6` |
+| `ui[7]` | run: low holds the core (and no scan starts) |
+| `uo[0]`, `uo[1]`, `uo[2]` | chain data out (to the first 74HC595), shift clock, latch |
+| `uo[7:3]` | direct outputs `D0-4` |
+| `uio[0]` CS, `uio[1]` SD0, `uio[3]` SCK | outputs to the flash (SD0 an input after the address) |
+| `uio[2]`, `uio[4]`, `uio[5]` | SD1, SD2, SD3: inputs |
+
+In reset every uio pin is an input, so a host can program the flash while the design is held
+in reset. In the container the tile is selected with `uio_in[7:6]` = 3, which also holds the
+QSPI Pmod's two PSRAM chip selects high.
+
+## How to test
+
+Assemble a program and put it in the Pmod's flash, plug the QSPI Pmod into the bidirectional
+port and the chain into `uo[2:0]` / `ui[0]`, clock the design (50 MHz is the hardened
+target), release the reset with `ui[7]` high: the program streams from word 0 and the outputs
+follow the inputs at every `NOPO`.
+
+`test/io_test.asm` is the test program: the chain's inputs and the direct inputs to the
+outputs through every instruction class, a subroutine, a skipped and a taken jump:
+
+```
+out0 = in0 & in1    out1 = in2 | in3    out2 = in4 xnor in5    out7 = in6
+out14 = D0 (read back)    out15 = in15 (through S0)    D0 = ui1    D1 = !ui2
+```
+
+`python3 tools/ttlc_asm.py test/io_test.asm -o io_test.bin` assembles it (`-l` writes a
+listing). On the demo board, `python3 tools/board_flash.py io_test.bin [PORT]` programs the
+image through the board: the design is held in reset (its uio pins are inputs then) with its
+clock stopped, and two PIO state machines of the board's RP2 drive the Pmod as plain SPI.
+`python3 tools/board_ttlc.py [PORT] --clock HZ [--passes N]` then emulates the chain of two
+74HC165 and two 74HC595 on the design's chain pins with two PIO state machines, runs the
+design and checks `io_test.asm`'s truth table on every pattern and the run pin, and prints
+PASS or FAIL. With another program (`--program`) it prints the outputs instead of checking
+them.
+
+### On the FPGA breakout, before the chip exists
+
+The same design runs on the Tiny Tapeout demo board's iCE40UP5K breakout at 24 MHz (the core
+latches its instruction on the falling clock edge, a half-cycle path that nextpnr makes
+24.5-26 MHz of): `make -C fpga` builds the bitstream with the OSS CAD Suite (the `fpga`
+workflow builds it too), `make -C fpga upload` copies it to the board's `/bitstreams`, and
+the two board tools take `--clock 24e6`. Result: PASS at 16 and 24 MHz, 2000 passes of the
+test program in 58 ms.
+
+### The bench
+
+`test/`: cocotb on Icarus, the design with a flash model on its QSPI pins (`flash_model.v`:
+0x6B only, a nibble a falling SCK edge, a log of the transactions, and a check that CS falls
+a clock before the first SCK, the W25Q128's setup time, which the first FPGA run violated)
+holding the assembled `io_test.asm`, the chain modelled as two 74HC595 and two 74HC165,
+patterns on the chain's inputs and the direct pins, the outputs compared with the truth table
+after every scan, the run pin, the flash transactions counted. `make` runs the RTL;
+`make -C harden gl RUN=runs/<tag>` the hardened netlist with the 7T library's models, every
+flop given a random power-up value first (`GL_INIT_SEED`: a synchronous reset that ABC
+folds into a flop's own cone never clears a simulated X; `census.py` lists what is still X
+after reset).
+
+## External hardware
+
+The [Tiny Tapeout QSPI Pmod](https://github.com/mole99/qspi-pmod) on the bidirectional port
+(its W25Q128 flash holds the program). A chain of two 74HC595 (outputs) and two 74HC165
+(inputs) on `uo[2:0]` and `ui[0]`: the LISA TTLC's chain board, one lane, or any such
+registers with the latch pin shared (the 165s load while it is low, the 595s update on its
+rising edge). Switches on `ui[6:1]` and LEDs on `uo[7:3]` for the direct bits, a switch on
+`ui[7]` to run.

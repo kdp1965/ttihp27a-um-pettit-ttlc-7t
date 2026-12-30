@@ -3,8 +3,8 @@
 #   make upload          copy it to the board's /bitstreams (mpremote, PORT=/dev/cu.usbmodem...)
 # ../tools/board_flash.py writes the flash image through the board, ../tools/board_play.py
 # loads the bitstream, sets the clock and lets it play (see ../README.md).
-NAME = tt_um_pettit_ttlc_lite
-FREQ ?= 32                     # as the player: the breakout makes 42.9 MHz at best
+NAME = tt_pettit_ttlc_7t
+FREQ ?= 24                     # the core latches the instruction at the falling edge: nextpnr makes 24.5-26 MHz of it; 32 fails timing
 PORT ?= auto
 OSS_CAD ?= $(HOME)/.cache/oss-cad/oss-cad-suite/bin
 export PATH := $(OSS_CAD):$(PATH)

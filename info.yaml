@@ -3,13 +3,14 @@
 project:
   title:        "TTLC-lite: an MC14500B PLC from the QSPI Pmod's flash"
   author:       "Ken Pettit"
-  description:  "The Tiny Tapeout Logic Controller cut down for the 1x2 micro tile: the ICU, a streaming instruction fetch, one 74HC595 / 74HC165 chain, 32 storage bits"
+  discord:      "busy_courgette_50064"
+  description:  "Tiny Tapeout Logic Controller in a 1x2 micro tile: the ICU, QSPI instruction fetch, one 74HC595 / 74HC165 chain, 32 storage bits"
   language:     "Verilog"
   clock_hz:     50000000
-  tiles: "tall"
-  top_module:  "tt_um_pettit_ttlc_lite"
+  tiles:       "tall"
+  top_module:  "tt_pettit_ttlc_7t"
   source_files:
-    - "tt_um_pettit_ttlc_lite.v"
+    - "tt_pettit_ttlc_7t.v"
     - "ttlc_sfetch.v"
     - "ttlc_io_lite.v"
     - "ttlc_scan1.v"

@@ -1,0 +1,158 @@
+name: gds
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  # The whole flow on the runner: LibreLane 3.1.0rc1 from flake.nix (the FOSSi
+  # binary cache), the shuttle's PDK from ciel, Michael Bell's sg13cmos5l7t
+  # library from lib/ overlaid on it (make -C harden pdk), then make -C harden
+  # harden, exactly as locally (harden/Makefile, HARDEN.md), on the 1x2 tile of the
+  # 7T projects container (no shuttle precheck job: a tile of this shape is checked by
+  # the container, make -C harden check). The shuttle's own
+  # harden action cannot do this: it runs LibreLane with the PDK's cell library
+  # and no way to name another. The result goes through custom_gds to the
+  # precheck, the gate-level test and the viewer below; the run itself (views,
+  # reports, log) is the harden-ci artifact and the step summary has the numbers.
+  gds:
+    runs-on: ubuntu-24.04
+    env:
+      PDK_ROOT: /home/runner/pdk
+      TAG: ci
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install the ihp-sg13cmos5l PDK
+        uses: TinyTapeout/ciel-action@v1
+        with:
+          pdk_name: ihp-sg13cmos5l
+          pdk_version: e73adb4045731ddec21634146d536380057f6a26
+          pdk_root: ${{ env.PDK_ROOT }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+
+      - name: The PDK overlay with the 7T library
+        run: make -C harden pdk PYTHON=python
+
+      - name: Read top module name
+        id: top_module
+        run: echo "TOP_MODULE=$(yq '.project.top_module' info.yaml)" >> "$GITHUB_OUTPUT"
+
+      - name: Harden
+        run: |
+          nix develop --accept-flake-config --no-update-lock-file --command \
+            make -C harden harden TAG=$TAG
+          test -f harden/runs/$TAG/final/gds/${{ steps.top_module.outputs.TOP_MODULE }}.gds
+
+      - name: Summary
+        if: always()
+        run: python tools/ci_summary.py harden/runs/$TAG >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the run
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: harden-${{ env.TAG }}
+          path: |
+            harden/runs/${{ env.TAG }}/final
+            harden/runs/${{ env.TAG }}/*/reports
+            harden/runs/${{ env.TAG }}/*-openroad-stapostpnr/*/*.rpt
+            harden/harden-${{ env.TAG }}.log
+
+      - name: Create and publish the GDS artifact
+        uses: TinyTapeout/tt-gds-action/custom_gds@ttihp27a
+        with:
+          pdk: ihp-sg13cmos5l
+          top_module: ${{ steps.top_module.outputs.TOP_MODULE }}
+          gds_path: harden/runs/${{ env.TAG }}/final/gds/${{ steps.top_module.outputs.TOP_MODULE }}.gds
+          lef_path: harden/runs/${{ env.TAG }}/final/lef/${{ steps.top_module.outputs.TOP_MODULE }}.lef
+          verilog_path: harden/runs/${{ env.TAG }}/final/nl/${{ steps.top_module.outputs.TOP_MODULE }}.nl.v
+
+  gl_test:
+    needs: gds
+    runs-on: ubuntu-26.04
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # The steps of TinyTapeout/tt-gds-action/gl_test@ttihp27a written out,
+      # with the 7T library's Verilog models in place of the PDK's: the PDK is
+      # installed with ciel and lib/ is overlaid on it, as locally.
+      - name: Download GDS artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: tt_submission
+
+      - name: Install the ihp-sg13cmos5l PDK
+        uses: TinyTapeout/ciel-action@v1
+        with:
+          pdk_name: ihp-sg13cmos5l
+          pdk_version: e73adb4045731ddec21634146d536380057f6a26
+          pdk_root: /home/runner/pdk
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install Python packages
+        run: pip install -r test/requirements.txt
+
+      - name: Install iverilog
+        run: |
+          wget https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+          sudo apt-get update -y
+          sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
+
+      - name: The PDK overlay with the 7T library
+        run: make -C harden pdk PDK_ROOT=/home/runner/pdk PYTHON=python
+
+      - name: Run tests
+        env:
+          PDK: ihp-sg13cmos5l
+          SCL: sg13cmos5l7t
+          PDK_ROOT: ${{ github.workspace }}/pdk
+        run: |
+          cp tt_submission/*.v test/gate_level_netlist.v
+          cd test
+          rm -f tb.vcd tb.fst results.xml
+          make clean
+          GATES=yes make
+          # make succeeds even if tests fail, so check results.xml
+          python -m cocotb_tools.check_results results.xml
+
+      - name: Upload Waveform and Test Results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gatelevel_test_results
+          path: |
+            test/tb.fst
+            test/results.xml
+
+      - name: Test Summary
+        if: always()
+        uses: test-summary/action@v2.6
+        with:
+          paths: test/results.xml
+
+  viewer:
+    needs: gds
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write      # to deploy to Pages
+      id-token: write   # to verify the deployment originates from an appropriate source
+    steps:
+      - uses: TinyTapeout/tt-gds-action/viewer@ttihp27a

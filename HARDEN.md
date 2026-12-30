@@ -1,0 +1,249 @@
+# Hardening the TTLC-lite on the 1x2 micro tile
+
+The log of `tt_pettit_ttlc_7t`, the TTLC-lite, on the 1x2 tile of the 7T projects container
+([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects)),
+continued from that repository's HARDEN.md: the design was sized, written, hardened and
+tested there as `ttlc/` (the module `tt_um_pettit_ttlc_lite`) on the night of 2026-12-29/30
+and got this repository and its name on 2026-12-30, with its git history. The section below is
+that log's, verbatim, so its paths and commands are the container's at the time: `ttlc/src`
+is `src/` here, `tall/harden/runs/lN` is `harden/runs/lN` (the run directories themselves
+stayed in the container's checkout, gitignored), `make -C tall/harden harden DESIGN=../../ttlc
+TAG=` is `make -C harden harden TAG=`, `tall/harden/*.json` are `harden/*.json`, and the module
+goes by its old name. The tile's geometry, its first design, the player (the other 1x2
+design, [ttihp27a-um-pettit-adpcm-player-7t](https://github.com/kdp1965/ttihp27a-um-pettit-adpcm-player-7t))
+and the container's own runs are in their own logs. The recipe is `src/config.json` (the
+player's: `PL_TARGET_DENSITY_PCT` 80, the ABC area script, the hold margins 0.04 / 0.03, a
+one-cluster clock tree, no NDR on the clock) and the tile's `harden/configure.py`.
+
+**l7 is the reference run** (77.9% of the core, clean in 38 router iterations, no slew
+violation, hold +0.108 ns, setup +4.16 ns at 20 ns, check OK, gate level 3/3 from two
+power-up states); l6 and l4's resume closed the same design too, so for this design the
+recipe should carry `DRT_OPT_ITERS` 120 (`harden/drt120.json`) and may carry Metal2's
+global-routing reserve at 0.3 (`harden/grt_m2_30.json`). The rename changes the cell's name in
+every view, so the first run in this repository re-hardens l7's recipe under
+`tt_pettit_ttlc_7t` for the container's `macros/`; it continues the numbering below as l8.
+
+## Sizing a TTLC for the 1x2 tile (2026-12-29 night, Ken's idea)
+
+Ken: keep the Micro ADPCM in its slot and put "a version of TTLC from my LISA project" (the
+MC14500B-based PLC of ttsky26d-um-lisa-ttlc) on the tall tile, with "a simplified QSPI
+interface for opcode fetch and a small internal storage". Measured by Yosys with the 7T
+library (plain `synth` + `abc -liberty`, which puts the player at 8531 um2 against the
+recipe's 8066: these numbers run about 6% heavy), module by module from the LISA repo's
+`src/` and from sizing models in the scratchpad (`ttlc_io_small2.v`: a compact bit-addressed
+I/O space; `shift_reg_io_1lane.v`: the chain scanner cut to one 74HC595/165 pair):
+
+| block | 7T cells | flops |
+|---|---|---|
+| `mc14500b` (the ICU core) | 782 um2 | 14 |
+| `ttlc_fetch` as is, the WS2812 DMA tied off (two 48-bit groups, 4-entry stack) | 11081 | 198 |
+| `ttlc_io` as is (128 storage bits, the LISA byte view, the PLC bits) | 16346 | 176 |
+| `ttlc_io` with 32 storage bits, no LISA view, no PLC bits, the 256-entry map kept | 5672 | 80 |
+| a compact map: 16 outputs, 16 inputs, 32 storage bits, 8 direct inputs, RR, 0, 1 | 3312 | 48 |
+| the same with 48 outputs and 48 inputs | 5875 | 80 |
+| `shift_reg_io` as is (three lanes, 48 + 48) | 3453 | 64 |
+| `shift_reg_io` one lane (16 + 16) | 1840 | 32 |
+| `lisa_plc` (six timers, four counters) / `lisa_hsc` | 31032 / 5213 | |
+| the player's streamer side for comparison (the player less `uadpcm_dec`) | 5800 | 100 |
+
+Ken (the same night): "ICU, streaming fetch plus about 16 in/out and possibly 32 storage
+is what I was thinking. Write the sizing RTL for the streaming fetch and synth it." So
+`ttlc/sizing/` holds it (NOT tested, written to be synthesized; `synth.sh` runs the Yosys
+sizing in the nix shell): `ttlc_sfetch.v`, a streaming fetch - Fast Read Quad Output 0x6B as
+the player's, 16-bit words one instruction each ({spare, address[7:0], opcode[3:0]}, a jmp's
+target in the word after it), the PC the word address, SCK running only while a word is
+being assembled (the clock stops with CS low while the core holds), CS raised and the
+command re-issued at a jump, a return or nopf, ttlc_fetch's ISSUE / EXEC contract with the
+core, a skipped jmp's target word consumed by the fetch; `ttlc_io_lite.v` (the compact map:
+outputs 0x00-0x0F, inputs 0x10-0x1F, 32 storage bits 0x20-0x3F, the 8 direct inputs, RR, 0,
+1); `ttlc_scan1.v` (shift_reg_io cut to one lane); `tt_um_pettit_ttlc_lite.v` (the top: the
+flash on uio[5:0] as the player's, the chain on uo[2:0] / ui[0], ui[7] run, five storage
+bits on uo[7:3]). The first fetch came out at 5227 um2 with 94 flops: a separate restart-PC
+register and an inst register copying the word were waste (the word stands still while the
+core holds it) - trimmed to:
+
+| sizing RTL | 7T cells | flops |
+|---|---|---|
+| `ttlc_sfetch`, 2-deep stack, 14-bit PC | 4287 um2 | 70 |
+| ... 1-deep stack | 3741 | 56 |
+| ... 12-bit PC (4K instructions), 2-deep | 4044 | 64 |
+| ... 1-deep, 12-bit | 3432 | 52 |
+| ... 4-deep, 14-bit (the LISA TTLC's depth) | 5703 | 98 |
+| `tt_um_pettit_ttlc_lite` whole (2-deep, 14-bit; ICU, fetch, 16 + 16 + 32, one chain) | 9950 | 164 |
+
+So the TTLC-lite is 9950 um2 by this synthesis, about 9400 with the tall tile's recipe
+(the ABC script's 6%): 74% of the 12658 um2 core, p10's utilization to the point, the
+regime that routed in 7 iterations; a 1-deep stack makes it 70%. Three chains (48 + 48)
+would add 3600 (the scanner's two lanes and the wider map): 104%, out; so are the
+two-group fetch (11081 alone) and the timers and counters. The RTL was sizing-grade when
+these numbers were taken; the bench, the assembler and the FPGA test below came after.
+
+### The TTLC-lite hardened: l1, l2 (2026-12-29/30 night)
+
+`ttlc/` is a design directory (info.yaml, src/config.json = the player's recipe, the
+sizing RTL as the design: `tt_um_pettit_ttlc_lite.v`, `ttlc_sfetch.v`, `ttlc_io_lite.v`,
+`ttlc_scan1.v`, the LISA repo's `mc14500b.v` unmodified). Two attempts failed before
+the flow ran: the one-lane scanner kept its 3-bit data ports (Yosys: undriven wires), and
+the top had `ena` and `uio[7:6]`, which the tall tile's template does not know ("not found
+in template layout"): the tall tile's port list is `ui_in, uo_out, uio_in[5:0],
+uio_out[5:0], uio_oe[5:0], clk, rst_n`.
+
+| run | RTL | synthesis | after CTS | GRT Metal2 | router |
+|---|---|---|---|---|---|
+| l1 | 2-deep stack, uo[7:3] = sto[4:0] | 8871 um2 | 10084 um2 = 79.7% | 96.0%, 75 overflow | nothing in 28 min: killed |
+| l2 | 1-deep stack, five output flops with readback at 0x60-0x64, the fetch's word and stack without reset | 8505 | 9706 = 76.7% | 96.4%, 108 overflow | nothing in 50+ min |
+
+The same picture as the player's p6/p7: Metal2 (the tile's only vertical layer) at 96%
+after global routing and the detailed router producing no iteration at all (an empty log,
+one core at 99%). The player routed at 82-85% Metal2 with 74-75% of the core placed; the
+TTLC-lite asks 96% at 77%: it wires more per cell. The likely reasons are the bit-addressed
+I/O map (seven address bits fanning out to some 50 write enables and a 90-leg read mux),
+the two 16-bit buses between the map and the scanner, and the tall tile's shape (pins on
+the top and the right, rows 195 sites wide). Ken's instruction for the night: if l2 has
+not converged by 02:00, kill it, drop the five output flops (back to uo[7:3] = sto[4:0]),
+harden that.
+
+**l2 converged** (01:21): the empty log was OpenROAD's block-buffered output, not a
+stalled router; the trail came out whole when the step ended: 1352 2411 2329 1431 1255
+1158 994 943 910 709 585 544 436 407 369 307 283 803 350 229 193 141 105 105 95 221 191
+130 88 86 86 83 72 176 131 99 65 65 58 56 56 56 56 19 19 15 15 8 8 8 8 8 8 2 1 1 0, 57
+iterations in an hour (p10's took 7). Clean: route/magic/LVS/antenna 0, hold +0.114,
+setup +4.13 at 20 ns, 18 slew pins at the slow corner (worst 0.89 ns on a 0.8 limit),
+check-tall OK; 9706 um2 = 76.7%, wire 26293 um (p10: 20218 at 74.6%: the TTLC wires 30%
+more per cell). l1 was most likely converging too when it was killed at 28 minutes.
+
+| run | RTL | synth | placed | GRT Metal2 / overflow | router | wire | slews | result |
+|---|---|---|---|---|---|---|---|---|
+| l1 | 2-deep, aliases | 8871 | 79.7% | 96.0% / 75 | killed at 28 min (buffered log) | | | |
+| l2 | 1-deep, five flops 0x60 | 8505 | 76.7% | 96.4% / 108 | 57 iterations | 26293 | 18 slow | CLEAN, check OK |
+| l3 | 1-deep, aliases, CS fix | 8263 | 75.3% | 87.4% / 8 | 15 iterations | 22713 | 0 | CLEAN, check OK |
+| s16 | l3 with STORAGE=16, to GRT | 7557 | 71.6% | 80.4% / 0 | | | | a sizing draw |
+| l4 | l2 + the CS fix (= the design) | 8639 | 77.7% | 76.1% total / 64 | 64 iterations, 6 left | 25328 | 0 | FAILED: 6 route DRC, 10 LVS |
+| l4 resumed | the same placement, `DRT_OPT_ITERS` 120 | 8639 | 77.7% | same | 4 -> 0 at the end (~108 in all) | 25434 | 0 | CLEAN, check OK, GL 3/3 |
+| l5 | l4 at density 81 | 8639 | 82.6% (GPL) | 76.1% / 64 | killed: the placement identical to l4's | | | the density lever is dead here |
+| l6 | l4 with Metal2's GRT adjustment 0.4 -> 0.3 | 8639 | 77.8% | 69.8% total / 0 (Metal2 84.9% of a 19% larger capacity) | 54 iterations | 25948 | 0 | CLEAN, check OK, GL 3/3 |
+| l7 | l4 at density 86 (above the placer's own figure) | 8639 | 77.9% | 96.2% / 54 | 38 iterations | 25902 | 0 | CLEAN, check OK, GL 3/3 |
+
+l3 (started 01:12, before 02:00, since it did not touch l2) is the fallback Ken asked
+for plus the CS fix below: it routed in 15 iterations with no slew violation, hold
++0.114, setup +4.35. The five output flops cost 9 percentage points of Metal2 at global
+routing and 40 router iterations; the 16-storage draw shows the map's size is the other
+lever (80% Metal2, the player's regime). The design stays the five-flop one (Ken's
+choice, l2's route proves it closes); `DIRECT_FLOPS=0` and `STORAGE=16` remain as
+parameters for sizing (SYNTH_PARAMETERS in an overlay, `make DIRECT=0` in the bench).
+
+**l4 did not close** (03:01): the same logic as l2 plus the CS gate, a different
+placement (ABC's &deepsyn gave 8639 um2 against l2's 8505; the placer 82.6% against
+81.6%), the router 1262 1874 2149 1164 923 779 703 682 477 469 392 284 251 251 251 171
+160 407 204 159 126 111 100 100 79 165 88 88 43 43 43 43 24 (x10) 23 23 23 17 13 (x6)
+9 (x6) 6 6 6 and out of iterations at 64 (the late ones 12 minutes each): 6 routing
+DRC errors, 10 LVS errors, the flow quit; hold +0.120, setup +4.19, no slew violation
+otherwise. l2's draw closed at 57 with the same kind of tail (8 8 8 8 8 8 2 1 1 0): the
+five-flop design sits at the routability limit of this tile, where the placement draw
+decides. l5 = l4 with `PL_TARGET_DENSITY_PCT` 81 (p11's overlay), the skill's
+"another draw", launched 03:05. The six left are three pairs of Metal2 shorts in the
+upper right of the core (x 69.6 and 73.5 at y 86, x 79.2 at y 74.7; an output_pins bit,
+a clock-tree leaf and two logic nets), the quarter where the tile's 18 pins enter.
+In parallel, l4's routing was resumed on its own pre-routing state with
+`DRT_OPT_ITERS` 120 (`tall/harden/drt120.json`; `librelane --run-tag l4 --from
+OpenROAD.DetailedRouting`, log `harden-l4-resume.log`): the router restarts from
+iteration 0 with the same placement, so its first 64 iterations repeat l4's and the
+question is whether 56 more close the last six.
+
+l5 was no draw at all: with the placer's own figure (GPL "Utilization" 82.6%) above the
+target, 80 and 81 give the same placement to the last digit (synthesis, placement and
+global routing identical to l4's), the lesson of the full tile's forty runs repeated;
+killed at its router. The levers that do change something on the same netlist: Metal2's
+global-routing reserve (`GRT_LAYER_ADJUSTMENTS` has Metal2 at 0.4, the rest 0.3: l6 puts
+it at 0.3, `grt_m2_30.json`: the global router may use 17% more Metal2 and lay the guides
+differently) and a density target above the placer's figure (l7, 86, `density86.json`:
+the placer then has a real target and clusters more).
+
+**l7 is the design's clean run** (03:31): the five output flops with readback, the 1-deep
+stack, the CS clock, on a placement the density-86 target changed for real (Metal2 96% and
+54 overflow at global routing, worse than l4's on paper); the router 1296 2194 2064 1211
+964 778 659 534 497 432 320 228 166 119 86 85 35 35 30 30 23 23 7 7 5 (x8) 4 4 4 4 4 0 in
+38 iterations; route/magic/LVS/antenna 0, no slew violation at any corner, hold +0.108,
+setup +4.16 at 20 ns, 9856 um2 = 77.9%, wire 25902 um; check-tall OK; the gate-level
+bench 3/3 from two power-up states (`make gl RUN=runs/l7 DESIGN=../../ttlc`, seeds 1 and
+2). The FPGA bitstream on the demo board is this RTL (`ttlc/fpga/build`, sha256 a105b167,
+24 MHz) and passes the board test with the D0/D1 program in the Pmod's flash. Three draws
+of one netlist, then: l4 six shorts at 64, l5 = l4, l7 clean in 38 - the dice roll the
+skill describes, at this tile's limit. l6 (Metal2 reserve 0.3) and l4's 120-iteration
+resume were still routing at 03:35; their rows follow. NOT promoted: the tall slot's
+macro is still the player's p10 and local_build c7; the choice between the two designs
+is Ken's.
+
+**l4's resume closed too** (03:54): with 120 iterations allowed, the router sat at 6 then
+4 for twenty-odd more iterations and cleared the last four in one (route/magic/LVS/antenna
+0, no slew violation, hold +0.120, setup +4.19, wire 25434 um; check-tall OK; gate-level
+3/3). So the five-flop design closes on two placements of three given enough iterations:
+the recipe should carry `DRT_OPT_ITERS` 120 for this design (the late iterations cost
+12 minutes each, the run two hours). l7 (38 iterations, 64 allowed) stays the reference
+run. `runs/l4/final` now holds the resumed, clean views.
+
+**l6 closed as well** (04:10): Metal2's reserve at 0.3 gave the global router 0 overflow
+on l4's placement and the detailed router a 54-iteration trail (1612 ... 5 4 4 4 4 4 2
+(x16) 1 1 0): clean, no slew violation, hold +0.108, setup +4.24, check-tall OK,
+gate-level 3/3. So the five-flop TTLC-lite is clean on three runs (l7 in 38 iterations,
+l6 in 54, l4 resumed in ~108) plus l2 without the CS gate; the open question of the night
+is answered: it is the tile's routability limit and the router's iteration budget, not a
+design that cannot route. l7 is the reference; the recipe for this design should carry
+`DRT_OPT_ITERS` 120 and may carry Metal2 at 0.3.
+
+**Gate level, l3** (`make gl RUN=runs/l3 DESIGN=../../ttlc DIRECT=0`): 3/3 from three
+power-up states (GL_INIT_SEED 1, 2 and 0 = all zeros). It failed first, every test, with
+the flash seeing X on SD0: `ttlc/test/census.py` (the first-X census: every net of the
+flattened netlist still X after reset, by name) showed `i_fetch.cnt[3]` X two cycles after
+the reset although the RTL resets it. The netlist computes that bit's next state as
+`(cnt3 | A) & !(cnt3 & B)` (an o21ai and a nand2) where the reset forces A = 0 and B = 1:
+ABC folded the synchronous reset into the counter's toggle term instead of putting it in
+series with the bit, so under reset D = cnt3 & !cnt3 - zero for either real value of
+cnt3, `X & !X` = X forever for the X a simulated flop powers up with, and the X spread
+through the counter into the command bits. The bench now deposits a pseudo-random value into every
+flop of the netlist at time 0 (`init_flops` in test.py, through the 7T models' `reg Q`),
+lets the inputs and the values settle a nanosecond before the first clock edge (an edge
+in the same timestep as the first input values samples X too), and the flash model
+ignores the power-up instant in its CS-setup check. The player's GL run passed without
+any of this by the luck of its logic's shape. The pattern is NOT the 7T library's: it is
+four-state gate evaluation of a reconvergent `a & !a`, and the PDK library's UDP-based
+models give the same X; the 7T models (`always @(posedge CLK) Q <= D;`) are correct and
+minimal. The luck is in the mapping: had ABC used the library's mux2 (`S ? A1 : A0`),
+Verilog's conditional operator merges equal legs and the bit would have cleared. The
+remedy belongs in every gate-level bench (random power-up values, what Verilator's
+`--x-initial unique` does), not in the library; an asynchronous reset would route rst_n
+to the flop's own pin and clear X by construction (dfrtp_1 is 7.1 um2 more than dfxtp_1,
+about the reset gate it removes). The player's bench has the same `init_flops` since
+2026-12-30 (`player_bench.py`, before the clock starts): p10's netlist 7/7 from seeds 1,
+2 and 0 (`GL_INIT_SEED=N make gl RUN=runs/p10 DESIGN=../../player`), RTL 7/7.
+
+### The TTLC-lite on the FPGA breakout (2026-12-30, 01:10)
+
+Built while l2 routed: `ttlc/tools/ttlc_asm.py` (one instruction a word,
+`{0, address[7:0], opcode[3:0]}`, JMP + a target word, symbols OUTn/INn/Sn/Pn/Dn/RR/ZERO/ONE,
+`-o` the flash image), `ttlc/test/` (cocotb: the player's flash model, two 74HC595 and
+two 74HC165 modelled in `tb.v`, `io_test.asm` exercising every instruction class, the
+1-deep stack, a skipped and a taken jump; 3/3 at RTL), `ttlc/fpga/` (the player's build:
+24 MHz passes, 32 does not: the core latches the instruction at the falling edge, so the
+word-to-RR path has half a cycle), `ttlc/tools/board_ttlc.py` (two PIO state machines on
+the demo board emulate the 165s and the 595s on uo[2:0]/ui[0]; the patterns and the truth
+table of io_test.asm; `--clock`, `--passes`), and `board_flash.py --project` to program
+the Pmod's flash with any design held in reset.
+
+The first board run scanned but returned zeros: the fetch sent 0x6B and the address
+correctly (a PIO QSPI analyzer on the uio pins showed it) and the flash never answered.
+CS fell at the same clock edge as the first SCK rose; the W25Q128 wants CS low 5 ns
+before it (tSLCH) and missed the command. Fixed in `ttlc_sfetch.v` (S_CMD toggles SCK
+only once CS is low: one clock more a transaction), and the flash model now counts SCK
+edges that coincide with CS falling (`nsetup`, asserted 0 by the bench): the l1/l2 RTL
+has the fault; l3 and l4 do not. With the fix: 11 patterns, the run pin, PASS at 16 and
+at 24 MHz; 2000 scans in 58 ms at 24 MHz = 29 us a pass of the 36-word program (three
+flash transactions and one 16-bit scan a pass). The l3 variant (`DIRECT_FLOPS=0`, its own
+program `io_test_alias.asm`) passed the same test on the board at 24 MHz, then the
+five-flop design again (l4's RTL). The Pmod's flash holds `io_test.bin` now (the
+player's `songs/playme_32.bin` is restorable with `board_flash.py`); the demo board's
+2 MB filesystem was full - a copy that fails for space leaves a truncated bitstream, so
+the player's bitstream was removed from `/bitstreams` (identical to
+`player/fpga/build/tt_um_pettit_adpcm_player.bin`, sha256 checked; `make -C player/fpga
+upload` puts it back) and every upload is hash-checked since.
+

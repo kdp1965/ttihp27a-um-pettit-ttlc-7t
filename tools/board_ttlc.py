@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """board_ttlc.py [PORT] [--clock HZ] [--program PROGRAM.asm] [--passes N]
 The TTLC-lite on the Tiny Tapeout FPGA breakout, its program in the QSPI Pmod's flash
-(board_flash.py IMAGE --project tt_um_pettit_ttlc_lite; ttlc_asm.py makes the image).
-Loads /bitstreams/tt_um_pettit_ttlc_lite.bin (fpga/ `make upload`), emulates the chain of two
+(board_flash.py IMAGE --project tt_pettit_ttlc_7t; ttlc_asm.py makes the image).
+Loads /bitstreams/tt_pettit_ttlc_7t.bin (fpga/ `make upload`), emulates the chain of two
 74HC165 (16 inputs) and two 74HC595 (16 outputs) on the design's chain pins with two PIO
 state machines, clocks the design (16 MHz by default; the bitstream passes 24), releases the
 reset and runs test/io_test.asm's checks: every pattern on the chain's inputs and the direct
@@ -24,7 +24,7 @@ from ttboard.demoboard import DemoBoard
 from ttboard.mode import RPMode
 DemoboardDetect.probe()
 tt = DemoBoard()
-tt.shuttle.tt_um_pettit_ttlc_lite.enable()
+tt.shuttle.tt_pettit_ttlc_7t.enable()
 tt.mode = RPMode.ASIC_RP_CONTROL
 tt.reset_project(True)
 tt.clock_project_stop()

@@ -1,0 +1,88 @@
+# TTLC-lite: an MC14500B controller on a 1x2 micro tile in the 7T library
+
+[![gds](../../actions/workflows/gds.yaml/badge.svg)](../../actions/workflows/gds.yaml)
+[![test](../../actions/workflows/test.yaml/badge.svg)](../../actions/workflows/test.yaml)
+[![docs](../../actions/workflows/docs.yaml/badge.svg)](../../actions/workflows/docs.yaml)
+[![fpga](../../actions/workflows/fpga.yaml/badge.svg)](../../actions/workflows/fpga.yaml)
+
+`tt_pettit_ttlc_7t` is the Tiny Tapeout Logic Controller of Ken's LISA chips
+([ttsky26d-um-lisa-ttlc](https://github.com/kdp1965/ttsky26d-um-lisa-ttlc)) cut down to a
+micro tile of a custom shape: the MC14500B industrial control unit (one bit, sixteen
+instructions, the LISA repository's `mc14500b.v` unchanged), its program streamed from the
+flash of the Tiny Tapeout QSPI Pmod one 16-bit word per instruction, a bit-addressed I/O
+space of 16 outputs and 16 inputs on one 74HC595 / 74HC165 chain, 32 storage bits, six
+direct inputs, five direct outputs with readback, and a one-deep subroutine stack. The tile
+is the **1x2 micro tile** of Ken's 7T projects container
+([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects),
+a 1x1 Tiny Tapeout tile for ttihp27a built like the shuttle's micro tile container, whose left
+column is one slot two micro tiles high and 10 um wider, with the six uio pins the container
+leaves unused brought to it), hardened in Michael Bell's seven-track cell library
+([ihp-cmos5l-7t](https://github.com/MichaelBell/ihp-cmos5l-7t), `sg13cmos5l7t`). The second
+7T projects tile holds this controller in the 1x2 slot and the MicroCPU's 7T port
+([ttihp27a-um-pettit-microcpu-7t](https://github.com/kdp1965/ttihp27a-um-pettit-microcpu-7t))
+in a micro slot, with a third 7T experiment to come. The module is not a `tt_um_` of the
+shuttle's (the container is); the design began as `ttlc/` of the container's repository on
+the night of 2026-12-29 and moved here on 2026-12-30 with its history (HARDEN.md).
+
+`docs/info.md` is the datasheet: the instruction word, the fetch, the I/O map, the chain
+scan, the pins, how to test it. In short: a program is 16-bit words `{0, address[7:0],
+opcode[3:0]}`, one MC14500B instruction each, in the flash (`tools/ttlc_asm.py` assembles
+it); the fetch reads them with Fast Read Quad Output as the player of the same tile reads its
+audio, one word in flight, the clock stopped while the core holds; `NOPO` scans the chain
+(16 bits out to the 74HC595s, 16 bits in from the 74HC165s), `NOPF` starts the program over,
+`JMP` calls and `RTN` returns; `ui[7]` runs it; in reset every uio pin is an input, so the
+host programs the flash then.
+
+| | |
+|---|---|
+| `ui[0]` | chain data in (from the 74HC165s) |
+| `ui[6:1]` | direct inputs (the map's P1-P6) |
+| `ui[7]` | run |
+| `uo[0]`, `uo[1]`, `uo[2]` | chain data out (to the 74HC595s), shift clock, latch |
+| `uo[7:3]` | direct outputs D0-D4 (their own flops, read back at 0x60-0x64) |
+| `uio[0]` CS, `uio[1]` SD0, `uio[2]` SD1, `uio[3]` SCK, `uio[4]` SD2, `uio[5]` SD3 | the QSPI flash |
+
+## Hardening
+
+`make -C harden harden TAG=` hardens it on the tile (the tile's floorplan template,
+`harden/def_template_tall.py`, and the LibreLane configuration, `harden/configure.py`, are the
+container's, with the 7T library of `lib/` overlaid on the PDK by `make -C harden pdk`; the
+recipe is `src/config.json` with Ken's ABC area script `src/abc_area.abc`; `harden/*.json`
+are the overlays of the trials in HARDEN.md), `make -C harden check RUN=` is the container's
+gate on the result (pins and power straps where its slot expects them), `make -C harden gl
+RUN=` the gate-level bench on the run's netlist, and `make -C harden promote RUN=` publishes
+the views in `local_build/`, which the container copies into its `macros/`. The `gds` workflow
+hardens the same way on a GitHub runner. The design is 8639 um2 of cells synthesized and
+77.9% of the tile's 12658 um2 core after layout, at the tile's routability limit: three
+draws closed (HARDEN.md: l7 in 38 router iterations, the reference; l6 in 54; l4 in about
+108 with `DRT_OPT_ITERS` 120), one did not at the default 64 iterations. `docs/layout.png`
+is l7:
+
+![The TTLC-lite on the 1x2 tile](docs/layout.png)
+
+## The bench
+
+`test/`: cocotb on Icarus, the design with a flash model on its QSPI pins (`flash_model.v`,
+with a check of the CS-to-SCK setup the first FPGA run taught) holding `io_test.asm`
+assembled, the chain modelled as two 74HC595 and two 74HC165, patterns on the chain's inputs
+and the direct pins, the outputs checked after every scan: every instruction class, a
+subroutine, a skipped and a taken jump, the run pin, the flash transactions. `make` runs the
+RTL (`DIRECT=0` the variant whose direct outputs are storage bits, `io_test_alias.asm`);
+`make -C harden gl RUN=runs/<tag>` the hardened netlist with the 7T library's models, every
+flop given a random power-up value first (`GL_INIT_SEED`, `init_flops` in `test.py`: a
+synchronous reset that ABC folds into a flop's own cone never clears a simulated X, and
+this design's fetch counter was the case that showed it; `census.py` lists the nets still X
+after reset).
+
+## On the FPGA breakout
+
+`make -C fpga` builds the bitstream for the demo board's iCE40UP5K breakout with the OSS CAD
+Suite (24 MHz: the core latches its instruction on the falling clock edge, so nextpnr makes
+24.5-26 MHz of it), `make -C fpga upload` copies it to the board's `/bitstreams`;
+`python3 tools/ttlc_asm.py test/io_test.asm -o io_test.bin` assembles the test program and
+`python3 tools/board_flash.py io_test.bin` programs it into the Pmod's flash through the
+board (the design in reset, its uio pins inputs); `python3 tools/board_ttlc.py --clock 24e6`
+emulates the chain with two PIO state machines of the board's RP2, runs the program and
+checks `io_test.asm`'s truth table on every pattern, the run pin included: PASS at 16 and
+24 MHz, 2000 passes of the 36-word program in 58 ms at 24 MHz (three flash transactions and
+one scan a pass).
