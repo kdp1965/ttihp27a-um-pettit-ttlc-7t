@@ -13,7 +13,8 @@ its area.
 ==============================================================================
 */
 module tt_um_pettit_ttlc_lite
-#( parameter STORAGE = 32 )                 // storage bits (a sizing knob: SYNTH_PARAMETERS)
+#( parameter STORAGE = 32,                  // storage bits (a sizing knob: SYNTH_PARAMETERS)
+   parameter DIRECT_FLOPS = 1 )             // uo[7:3]: their own flops at 0x60 (1) or storage bits 0-4 (0, the l3 variant)
 (
    input  wire [7:0] ui_in,
    output wire [7:0] uo_out,
@@ -55,7 +56,7 @@ module tt_um_pettit_ttlc_lite
       .sd_in({uio_in[5], uio_in[4], uio_in[2], uio_in[1]})
    );
 
-   ttlc_io_lite #(.STORAGE(STORAGE)) i_io
+   ttlc_io_lite #(.STORAGE(STORAGE), .DIRECT_FLOPS(DIRECT_FLOPS)) i_io
    (
       .clk(clk), .rst(!rst_n), .address(inst[10:4]), .mem_write(WRITE && exec), .data_in(DATA_OUT),
       .rr_value(RR), .input_pins(input_pins), .output_pins(output_pins), .data_out(DATA),

@@ -12,6 +12,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 import ttlc_asm  # noqa: E402
 
 
+PROGRAM = "io_test.asm" if os.environ.get("DIRECT", "1") != "0" else "io_test_alias.asm"
+
+
 def load(dut, path):
     words, _ = ttlc_asm.assemble(open(path).read())
     img = ttlc_asm.image(words)
@@ -52,7 +55,7 @@ def expect(chain_in, ui):
 @cocotb.test()
 async def test_io(dut):
     """every pattern through a whole pass of the program: the chain, the direct pins, the subroutine, the skip"""
-    n = load(dut, os.path.join(os.path.dirname(__file__), "io_test.asm"))
+    n = load(dut, os.path.join(os.path.dirname(__file__), PROGRAM))
     dut._log.info("program: %d words", n)
     await start(dut)
     patterns = [(0x0000, 0x00), (0xFFFF, 0x7F), (0x0003, 0x02), (0x0004, 0x04), (0x0010, 0x00), (0x0030, 0x00),
@@ -76,7 +79,7 @@ async def test_io(dut):
 @cocotb.test()
 async def test_run_pin(dut):
     """ui[7] low holds the TTLC: no scan; high releases it"""
-    load(dut, os.path.join(os.path.dirname(__file__), "io_test.asm"))
+    load(dut, os.path.join(os.path.dirname(__file__), PROGRAM))
     await start(dut, run=0)
     n = int(dut.nscan.value)
     await ClockCycles(dut.clk, 3000)
@@ -89,7 +92,7 @@ async def test_run_pin(dut):
 @cocotb.test()
 async def test_flash_transactions(dut):
     """a pass is one read from 0 plus one per taken jump and return (three with in6 = 0, four with in6 = 1)"""
-    load(dut, os.path.join(os.path.dirname(__file__), "io_test.asm"))
+    load(dut, os.path.join(os.path.dirname(__file__), PROGRAM))
     await start(dut)
     dut.chain_in.value = 0x0000
     await scan_done(dut)

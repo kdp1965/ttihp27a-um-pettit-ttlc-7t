@@ -6,12 +6,14 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
+DIRECT ?= 1
 PROJECT_SOURCES = tt_um_pettit_ttlc_lite.v ttlc_sfetch.v ttlc_io_lite.v ttlc_scan1.v mc14500b.v
 
 ifneq ($(GATES),yes)
 
 # RTL simulation:
-SIM_BUILD				= sim_build/rtl
+# the DIRECT_FLOPS=0 variant (make DIRECT=0) compiles apart
+SIM_BUILD				= sim_build/rtl$(if $(filter 0,$(DIRECT)),-alias,)
 VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
 
 else
@@ -39,6 +41,8 @@ endif
 
 # Allow sharing configuration between design and testbench via `include`:
 COMPILE_ARGS 		+= -I$(SRC_DIR)
+COMPILE_ARGS    += -DDIRECT_FLOPS=$(DIRECT)
+export DIRECT
 
 # Include the testbench sources:
 VERILOG_SOURCES += $(PWD)/flash_model.v $(PWD)/tb.v
