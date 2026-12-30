@@ -15,8 +15,8 @@ direct inputs, five direct outputs with readback, and a one-deep subroutine stac
 is the **1x2 micro tile** of Ken's 7T projects container
 ([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects),
 a 1x1 Tiny Tapeout tile for ttihp27a built like the shuttle's micro tile container, whose left
-column is one slot two micro tiles high and 10 um wider, with the six uio pins the container
-leaves unused brought to it), hardened in Michael Bell's seven-track cell library
+column is one slot two micro tiles high and 10 um wider, with the seven uio pins the container's
+select leaves free brought to it), hardened in Michael Bell's seven-track cell library
 ([ihp-cmos5l-7t](https://github.com/MichaelBell/ihp-cmos5l-7t), `sg13cmos5l7t`). The second
 7T projects tile holds this controller in the 1x2 slot and the MicroCPU's 7T port
 ([ttihp27a-um-pettit-microcpu-7t](https://github.com/kdp1965/ttihp27a-um-pettit-microcpu-7t))

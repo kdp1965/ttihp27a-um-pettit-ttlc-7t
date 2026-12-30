@@ -38,12 +38,15 @@ MICRO = {
     "PDN_HPITCH": 30.24,
     "PDN_HOFFSET": 7.56,
 }
-# This tile: the core is 10 um wider and has no right margin, so the second Metal2 pair goes
-# to the right edge: its outer stripe as far inside the die's right edge as the first pair's
-# outer stripe is inside the core's left edge (0.36 um), i.e. the inner stripe at
-# 96.48 - 0.36 - 0.6 - 1.92 = 93.60 and the pitch 89.76 from the first pair's 3.84.  Runs up
-# to t4 and p9 kept the micro tile's 76.8 plus the extra width (86.88), which left the pair
-# 3.24 um short of the edge (Ken, 2026-12-29: the stripes should have moved with the width).
+# This tile: the two Metal2 pairs sit at the quarter points of the core (pair centres 26.28
+# and 73.08 um; the stripes at 25.32 / 27.24 and 72.12 / 74.04), not at its ends as on the
+# micro tile: the Metal1 rails are fed from both, and no point of a rail is farther than a
+# quarter of the core (23.4 um) from a pair, against 46.8 with the pairs at the ends; the
+# Metal2 tracks under them are lost wherever they stand (Ken, 2026-12-30).  Runs up to p12
+# and l8 had the micro tile's pair at the left (3.84 / 5.76) and one at the right edge
+# (93.60 / 95.52; up to t4 and p9 3.24 um short of it).
+# Metal4 is the tile's too (RT_MAX_LAYER), but for a lane over each pair of the container's
+# Metal4 power stripes (def_template_tall.m4_lanes): routing obstructions the full height.
 # The straps keep the micro tile's heights, 11.34 um from
 # the die bottom and every 15.12 after, which on the 2.94 um seven-track margin row is an
 # offset of 8.40 (7.56 + 3.78 - 2.94).  harden/tall_container.py expects exactly these.
@@ -51,9 +54,13 @@ MICRO = {
 # the pins; its ROW lines are not read: run t3 had the template's 46 rows of 195 sites and
 # got 45 of 189), so the template's margins go in as multipliers too: the shuttle's six
 # sites / one row on the 1x1 tile's own edges (left, bottom), none on the top and right.
+CORE_W = (def_template_tall.DIE_W - def_template_tall.MARGIN_LEFT - def_template_tall.MARGIN_RIGHT) / 1000
 TALL = {
-    "PDN_VPITCH": round(TILE_SIZES["tall"][2] - def_template_tall.MARGIN_LEFT / 1000
-                        - 2 * MICRO["PDN_VOFFSET"] - MICRO["PDN_VWIDTH"] - MICRO["PDN_VSPACING"], 2),
+    "RT_MAX_LAYER": "Metal4",
+    "ROUTING_OBSTRUCTIONS": ["Metal4 %.2f 0 %.2f %.2f" % (x1 / 1000, x2 / 1000, def_template_tall.DIE_H / 1000)
+                             for x1, x2 in def_template_tall.m4_lanes()],
+    "PDN_VOFFSET": round(CORE_W / 4 - (MICRO["PDN_VWIDTH"] + MICRO["PDN_VSPACING"]) / 2, 2),
+    "PDN_VPITCH": round(CORE_W / 2, 2),
     "PDN_HOFFSET": round(MICRO["PDN_HOFFSET"] + 3.78 - 2.94, 2),
     "LEFT_MARGIN_MULT": def_template_tall.MARGIN_LEFT // def_template_tall.SITE_W,
     "RIGHT_MARGIN_MULT": def_template_tall.MARGIN_RIGHT // def_template_tall.SITE_W,

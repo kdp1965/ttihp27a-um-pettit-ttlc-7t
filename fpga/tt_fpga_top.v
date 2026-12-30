@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The player on the Tiny Tapeout FPGA breakout (iCE40UP5K, FabricFox pinout): the
-// shuttle's tt_fpga_top with the uio port narrowed to the TTLC-lite's six pins (uio[7:6]
-// are the container's select on the chip; here they are left as inputs).
+// shuttle's tt_fpga_top with the uio port narrowed to the TTLC-lite's seven pins: uio[6] is the
+// QSPI Pmod's first PSRAM's select, which the design holds high; uio[7] (the container's
+// select on the chip) is left an input here.
 `default_nettype none
 
 module tt_fpga_top (
@@ -11,14 +12,14 @@ module tt_fpga_top (
     input  wire       clk,
     input  wire       rst_n
 );
-  wire [5:0] uio_in;
-  wire [5:0] uio_out;
-  wire [5:0] uio_oe;
+  wire [6:0] uio_in;
+  wire [6:0] uio_out;
+  wire [6:0] uio_oe;
 
   SB_IO #(
       .PIN_TYPE(6'b1010_01)
-  ) uio_pin[5:0] (
-      .PACKAGE_PIN(uio[5:0]),
+  ) uio_pin[6:0] (
+      .PACKAGE_PIN(uio[6:0]),
       .OUTPUT_ENABLE(uio_oe),
       .D_OUT_0(uio_out),
       .D_IN_0(uio_in)

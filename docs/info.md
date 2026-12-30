@@ -9,7 +9,8 @@ fetch from the flash of the Tiny Tapeout QSPI Pmod, one chain of shift registers
 outputs and 16 inputs, 32 storage bits, six direct inputs and five direct outputs. On the
 **1x2 micro tile** of the 7T projects container
 ([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects)):
-96.48 x 138.18 um of IHP SG13CMOS5L, two micro tiles high, with `uio[5:0]` for the flash,
+96.48 x 141.12 um of IHP SG13CMOS5L, two micro tiles high, with `uio[5:0]` for the flash
+and `uio[6]` holding the Pmod's first PSRAM deselected,
 hardened in Michael Bell's seven-track standard cell library (`sg13cmos5l7t`). About 155
 flops and 8640 um2 of cells, 78% of the tile's core.
 
@@ -86,10 +87,11 @@ test program runs a pass (three flash transactions and one scan) in 29 us.
 | `uo[7:3]` | direct outputs `D0-4` |
 | `uio[0]` CS, `uio[1]` SD0, `uio[3]` SCK | outputs to the flash (SD0 an input after the address) |
 | `uio[2]`, `uio[4]`, `uio[5]` | SD1, SD2, SD3: inputs |
+| `uio[6]` | the Pmod's first PSRAM's chip select: an output, high at all times |
 
-In reset every uio pin is an input, so a host can program the flash while the design is held
-in reset. In the container the tile is selected with `uio_in[7:6]` = 3, which also holds the
-QSPI Pmod's two PSRAM chip selects high.
+In reset the flash's uio pins are inputs, so a host can program the flash while the design
+is held in reset; `uio[6]` is driven high at all times. In the container the tile is selected
+with `uio_in[7]` high, which also holds the QSPI Pmod's second PSRAM chip select high.
 
 ## How to test
 

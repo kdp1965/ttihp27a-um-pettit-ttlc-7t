@@ -11,11 +11,11 @@ module tb ();
   reg clk;
   reg rst_n;
   reg [7:0] ui_drive;         // ui[7:1]; ui[0] is the chain's
-  reg [5:0] uio_drive;        // what the bench puts on the uio pins the flash does not drive
+  reg [6:0] uio_drive;        // what the bench puts on the uio pins the flash does not drive
   wire [7:0] uo_out;
-  wire [5:0] uio_out;
-  wire [5:0] uio_oe;
-  wire [5:0] uio_in;
+  wire [6:0] uio_out;
+  wire [6:0] uio_oe;
+  wire [6:0] uio_in;
   wire fdrive;
   wire [3:0] fq;
   flash_model flash (
@@ -26,7 +26,7 @@ module tb ();
       .q     (fq)
   );
   // SD3..SD0 are uio[5], uio[4], uio[2], uio[1]
-  assign uio_in = fdrive ? {fq[3], fq[2], uio_drive[3], fq[1], fq[0], uio_drive[0]} : uio_drive;
+  assign uio_in = {uio_drive[6], fdrive ? {fq[3], fq[2], uio_drive[3], fq[1], fq[0], uio_drive[0]} : uio_drive[5:0]};
 
   // The chain: two 74HC595 (shift on the clock's rising edge, outputs on the latch's
   // rising edge) and two 74HC165 (loaded while the latch is low, shifted on the clock's

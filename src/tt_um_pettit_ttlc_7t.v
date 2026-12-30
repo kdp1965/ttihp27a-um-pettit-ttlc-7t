@@ -9,6 +9,7 @@ direct inputs and five direct output flops (read back) on uo[7:3].
    ui[7]    run (the TTLC halts low) uo[1]  shift clock
    ui[7:0]  the direct inputs        uo[2]  latch
    uio[0] CS0  uio[1] SD0  uio[2] SD1  uio[3] SCK  uio[4] SD2  uio[5] SD3
+   uio[6]   the Pmod's first PSRAM's select, held high
 ==============================================================================
 */
 module tt_um_pettit_ttlc_7t
@@ -17,9 +18,9 @@ module tt_um_pettit_ttlc_7t
 (
    input  wire [7:0] ui_in,
    output wire [7:0] uo_out,
-   input  wire [5:0] uio_in,          // the tall tile's uio pins: 0-5
-   output wire [5:0] uio_out,
-   output wire [5:0] uio_oe,
+   input  wire [6:0] uio_in,          // the tall tile's uio pins: 0-6
+   output wire [6:0] uio_out,
+   output wire [6:0] uio_oe,
    input  wire       clk,
    input  wire       rst_n
 );
@@ -158,6 +159,8 @@ module tt_um_pettit_ttlc_7t
    );
 
    assign uo_out  = {port_out, scan_latch, scan_clk, scan_out};
-   assign uio_out = {2'b00, sck, 1'b0, sd0_out, cs_n};
-   assign uio_oe  = {2'b00, rst_n, 1'b0, sd0_oe & rst_n, rst_n};   // all inputs in reset
+   // uio[6] is the QSPI Pmod's first PSRAM's select, driven high at all times (in reset too)
+   // so the PSRAM never answers the flash's traffic (Ken, 2026-12-30)
+   assign uio_out = {1'b1, 2'b00, sck, 1'b0, sd0_out, cs_n};
+   assign uio_oe  = {1'b1, 2'b00, rst_n, 1'b0, sd0_oe & rst_n, rst_n};   // the flash's pins inputs in reset
 endmodule

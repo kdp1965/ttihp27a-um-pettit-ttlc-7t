@@ -276,3 +276,25 @@ upload` puts it back) and every upload is hash-checked since.
   155 of the TTLC-lite's flops are plain ones (dfxtp/dfxtn: the reset is synchronous), so
   its reset state can only be read after a few clocks in reset - the container's selection
   test does that now.
+
+## l9: the second version of the 1x2 tile (2026-12-30, branch tall-v2)
+
+- **The tile** (the container's HARDEN.md, "The 1x2 tile, second version"): the container's
+  select is uio[7] alone, so uio[6] is the tile's seventh uio pin - on the demo board the
+  QSPI Pmod's first PSRAM's chip select, which this design drives high at all times, reset
+  included (`uio_out[6] = 1, uio_oe[6] = 1`; Ken: "to be sure the PSRAM stays de-selected");
+  Metal4 is the tile's but for three lanes over the container's power stripes; one 7T row
+  more (96.48 x 141.12 um, 47 rows, the core 12934 um2); the Metal2 stripe pairs at the
+  quarter points of the core. `harden/def_template_tall.py` and `harden/configure.py` are
+  the container's copies again; the RTL's uio ports are [6:0] (`tb.v`, the FPGA top too:
+  `uio_pin[6:0]`, so on the breakout uio[6] is driven high by the design - the host must
+  leave it alone).
+- **l9** (`make -C harden harden TAG=l9 OVERLAY=density86.json`: l8's recipe, 13 minutes):
+  CLEAN in 7 router iterations (614 591 531 7 2 2 0) where l8 needed 38. 1905 instances,
+  76.2% of the larger core, 23707 um of wire (l8 25902), hold +0.101 ns at the fast corner,
+  setup +3.74 ns at 20 ns at the slow one, every signoff count 0. The global router's usage
+  tells why: Metal2 75.6% (l8 96.2%), Metal3 51.6% (66.8%), Metal4 21.7%; 382 Metal4
+  segments in the final DEF, none in a lane (`make check RUN=runs/l9` OK, the check now
+  includes the lanes). Gate level 3/3 (155 flops). The projects tile's chain on its c8 with
+  l9: check OK, LVS match, precheck passed, gate level 6/6. NOT promoted: `local_build/`
+  is l8 until Ken's word.
