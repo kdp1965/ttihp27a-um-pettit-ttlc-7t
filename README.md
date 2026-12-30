@@ -5,7 +5,7 @@
 [![docs](../../actions/workflows/docs.yaml/badge.svg)](../../actions/workflows/docs.yaml)
 [![fpga](../../actions/workflows/fpga.yaml/badge.svg)](../../actions/workflows/fpga.yaml)
 
-`tt_pettit_ttlc_7t` is the Tiny Tapeout Logic Controller of Ken's LISA chips
+`tt_um_pettit_ttlc_7t` is the Tiny Tapeout Logic Controller of Ken's LISA chips
 ([ttsky26d-um-lisa-ttlc](https://github.com/kdp1965/ttsky26d-um-lisa-ttlc)) cut down to a
 micro tile of a custom shape: the MC14500B industrial control unit (one bit, sixteen
 instructions, the LISA repository's `mc14500b.v` unchanged), its program streamed from the
@@ -20,9 +20,9 @@ leaves unused brought to it), hardened in Michael Bell's seven-track cell librar
 ([ihp-cmos5l-7t](https://github.com/MichaelBell/ihp-cmos5l-7t), `sg13cmos5l7t`). The second
 7T projects tile holds this controller in the 1x2 slot and the MicroCPU's 7T port
 ([ttihp27a-um-pettit-microcpu-7t](https://github.com/kdp1965/ttihp27a-um-pettit-microcpu-7t))
-in a micro slot, with a third 7T experiment to come. The module is not a `tt_um_` of the
-shuttle's (the container is); the design began as `ttlc/` of the container's repository on
-the night of 2026-12-29 and moved here on 2026-12-30 with its history (HARDEN.md).
+in a micro slot, with a third 7T experiment to come. The design began as `ttlc/` of the
+container's repository on the night of 2026-12-29 and moved here on 2026-12-30 with its
+history (HARDEN.md).
 
 `docs/info.md` is the datasheet: the instruction word, the fetch, the I/O map, the chain
 scan, the pins, how to test it. In short: a program is 16-bit words `{0, address[7:0],

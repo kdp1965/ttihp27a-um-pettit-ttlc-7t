@@ -1,4 +1,4 @@
-# Harden tt_pettit_ttlc_7t, the TTLC-lite (an MC14500B PLC from the QSPI Pmod's flash), on the 1x2 micro tile of the 7T projects container
+# Harden tt_um_pettit_ttlc_7t, the TTLC-lite (an MC14500B PLC from the QSPI Pmod's flash), on the 1x2 micro tile of the 7T projects container
 # (ttihp27a-um-pettit-7t-projects: 96.48 x 138.18 um, 46 seven-track rows of 195 sites, the six
 # uio pins on its top edge; harden/def_template_tall.py and configure.py here are that tile's,
 # the same files as the container's tall/harden) on IHP sg13cmos5l with Michael Bell's

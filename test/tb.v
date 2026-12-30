@@ -47,7 +47,7 @@ module tb ();
     else sr165 <= {sr165[14:0], 1'b0};
   wire [7:0] ui_in = {ui_drive[7:1], sr165[15]};
 
-  tt_pettit_ttlc_7t
+  tt_um_pettit_ttlc_7t
 `ifndef GL_TEST
   #(.DIRECT_FLOPS(`DIRECT_FLOPS))   // make DIRECT=0: the l3 variant (uo[7:3] = storage bits 0-4)
 `endif

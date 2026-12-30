@@ -2,7 +2,8 @@
 ==============================================================================
 ttlc_sfetch.v:  A streaming instruction fetch for the MC14500B from a QSPI
                 flash - the sizing RTL for a TTLC on the 1x2 micro tile
-                (2026-12-29).  Not tested; written to be synthesized.
+                (2026-12-29); tested on the bench, at gate level and on the FPGA
+                breakout (2026-12-30).
 
 The program is 16-bit words, one instruction each: {spare[3:0], address[7:0],
 opcode[3:0]}.  A jmp takes two words, its own and the target PC (a word

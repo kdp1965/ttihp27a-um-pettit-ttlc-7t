@@ -8,9 +8,9 @@ project:
   language:     "Verilog"
   clock_hz:     50000000
   tiles:       "tall"
-  top_module:  "tt_pettit_ttlc_7t"
+  top_module:  "tt_um_pettit_ttlc_7t"
   source_files:
-    - "tt_pettit_ttlc_7t.v"
+    - "tt_um_pettit_ttlc_7t.v"
     - "ttlc_sfetch.v"
     - "ttlc_io_lite.v"
     - "ttlc_scan1.v"

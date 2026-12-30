@@ -188,7 +188,7 @@ def program(n):
 
 def main():
     args = sys.argv[1:]
-    project = "tt_pettit_ttlc_7t"
+    project = "tt_um_pettit_ttlc_7t"
     if "--project" in args:
         i = args.index("--project")
         project = args[i + 1]

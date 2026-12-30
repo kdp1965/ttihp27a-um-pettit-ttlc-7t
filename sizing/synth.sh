@@ -15,4 +15,4 @@ run ttlc_sfetch $SRC/ttlc_sfetch.v
 run ttlc_io_lite $SRC/ttlc_io_lite.v
 run ttlc_scan1 $SRC/ttlc_scan1.v
 run mc14500b $SRC/mc14500b.v
-run tt_pettit_ttlc_7t $SRC/mc14500b.v $SRC/ttlc_sfetch.v $SRC/ttlc_io_lite.v $SRC/ttlc_scan1.v $SRC/tt_pettit_ttlc_7t.v
+run tt_um_pettit_ttlc_7t $SRC/mc14500b.v $SRC/ttlc_sfetch.v $SRC/ttlc_io_lite.v $SRC/ttlc_scan1.v $SRC/tt_um_pettit_ttlc_7t.v

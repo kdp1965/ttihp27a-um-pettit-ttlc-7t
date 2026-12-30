@@ -1,6 +1,6 @@
 # Hardening the TTLC-lite on the 1x2 micro tile
 
-The log of `tt_pettit_ttlc_7t`, the TTLC-lite, on the 1x2 tile of the 7T projects container
+The log of `tt_um_pettit_ttlc_7t`, the TTLC-lite, on the 1x2 tile of the 7T projects container
 ([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects)),
 continued from that repository's HARDEN.md: the design was sized, written, hardened and
 tested there as `ttlc/` (the module `tt_um_pettit_ttlc_lite`) on the night of 2026-12-29/30
@@ -21,7 +21,7 @@ power-up states); l6 and l4's resume closed the same design too, so for this des
 recipe should carry `DRT_OPT_ITERS` 120 (`harden/drt120.json`) and may carry Metal2's
 global-routing reserve at 0.3 (`harden/grt_m2_30.json`). The rename changes the cell's name in
 every view, so the first run in this repository re-hardens l7's recipe under
-`tt_pettit_ttlc_7t` for the container's `macros/`; it continues the numbering below as l8.
+`tt_um_pettit_ttlc_7t` for the container's `macros/`; it continues the numbering below as l8.
 
 ## Sizing a TTLC for the 1x2 tile (2026-12-29 night, Ken's idea)
 
