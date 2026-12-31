@@ -40,3 +40,6 @@ pinout:
   uio[5]: "flash SD3"
   uio[6]: "PSRAM CS"
   uio[7]: ""
+
+# Don't change this (the shuttle's info.yaml format version)
+yaml_version: 6
