@@ -43,7 +43,7 @@ A program is 16-bit words in the flash, `{0, address[7:0], opcode[3:0]}`, big-en
 instruction each; a `JMP` takes two words, the second the target's word address. The program
 counter is 14 bits (16K words, 32 KB of flash); `tools/ttlc_asm.py` assembles a text program
 into an image (symbols for the whole map: `OUT0-15`, `IN0-15`, `S0-31`, `P0-7`, `RR`, `ZERO`,
-`ONE`, `D0-4`).
+`ONE`, `D0-3`, `PG`, `XIO`, `M0-2047` and `X0-2047`).
 
 The fetch reads the flash with Fast Read Quad Output (command 0x6B, the address `{base,
 pc, 0}`): a command and a 24-bit address on SD0, eight dummy clocks, then a nibble on
