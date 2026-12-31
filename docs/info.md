@@ -15,8 +15,8 @@ to decode. On the
 ([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects)):
 96.48 x 141.12 um of IHP SG13CMOS5L, two micro tiles high, with `uio[5:0]` for the flash
 and `uio[6]` the Pmod's first PSRAM's select,
-hardened in Michael Bell's seven-track standard cell library (`sg13cmos5l7t`). About 155
-flops and 8640 um2 of cells, 78% of the tile's core.
+hardened in Michael Bell's seven-track standard cell library (`sg13cmos5l7t`). 169 flops
+and 10789 um2 of cells, 83% of the tile's core.
 
 ### The core
 

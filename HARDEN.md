@@ -374,7 +374,7 @@ upload` puts it back) and every upload is hash-checked since.
   seeds 1 and 2 (`GL_INIT_SEED`). The FPGA bitstream: 525 LCs, 25.9 MHz (24 passes).
   PROMOTED to `local_build/` (Ken, 2026-12-30 evening, after the board test below: "Promote
   l11 to local_build and the c8 assembly"); its views are the 7T projects tile's `macros/`
-  and that tile's `local_build/` is the c8 assembly with it. `docs/layout.png` is l11.
+  and that tile's `local_build/` is the c8 assembly with it. `docs/layout.png` was l11 (l12 since).
 - **On the breakout, with the real APS6404L** (the afternoon): `board_ttlc.py` PASS at 16
   and 24 MHz, all thirteen patterns with the six PSRAM-sourced outputs, 200 passes of the
   70-word program (twelve PSRAM accesses each) in 38.6 ms at 16 MHz and 25.7 ms at 24 MHz
@@ -451,6 +451,8 @@ external accesses each) in 55.2 ms at 16 MHz and 36.5 ms at 24 MHz (276 / 182 us
   corner, setup +3.14 ns at 20 ns at the slow one, every signoff count 0, LVS clean; global
   routing Metal2 82.3% / Metal3 56.6% / Metal4 24.0% (l11 84.6 / 61.4 / 26.9); synthesis 9503
   um2 (l11 9370). `make check RUN=runs/l12` OK; gate level 3/3 from seeds 1 and 2
-  (`GL_INIT_SEED`), 169 flops deposited. NOT promoted (`local_build/` is l11); the 7T projects
-  tile's `macros/` hold it for its chain (c9's container run with the l12 views, the external
-  device model added to that bench).
+  (`GL_INIT_SEED`), 169 flops deposited (l11 168: the two page bits less `D4`). The 7T
+  projects tile's `macros/` hold it; its chain on c9's container run (check OK x3, LVS,
+  precheck, gate level 6/6 with the external device model added to that bench) passed.
+  PROMOTED to `local_build/` (Ken, 2026-12-30 night: "it seems like this tile is now finally
+  pretty full. Promote l12 and the c9 assembly to local_build"); `docs/layout.png` is l12.

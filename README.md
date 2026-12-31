@@ -63,11 +63,11 @@ are the overlays of the trials in HARDEN.md), `make -C harden check RUN=` is the
 gate on the result (pins and power straps where its slot expects them), `make -C harden gl
 RUN=` the gate-level bench on the run's netlist, and `make -C harden promote RUN=` publishes
 the views in `local_build/`, which the container copies into its `macros/`. The `gds` workflow
-hardens the same way on a GitHub runner. The design is 9370 um2 of cells synthesized and
-82.7% of the tile's 12934 um2 core after layout (l11, `local_build/`: clean in 6 router
+hardens the same way on a GitHub runner. The design is 9503 um2 of cells synthesized and
+83.4% of the tile's 12934 um2 core after layout (l12, `local_build/`: clean in 7 router
 iterations with Metal4 and the 141.12 um tile of branch `tall-v2`; on the 138.18 um tile
 without Metal4 the five-flop design without the PSRAM bits sat at the routability limit,
-HARDEN.md l4-l8). `docs/layout.png` is l11:
+HARDEN.md l4-l8). `docs/layout.png` is l12:
 
 ![The TTLC-lite on the 1x2 tile](docs/layout.png)
 

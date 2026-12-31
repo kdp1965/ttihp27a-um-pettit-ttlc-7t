@@ -271,7 +271,7 @@ MACRO tt_um_pettit_ttlc_7t
   PIN rst_n
     DIRECTION INPUT ;
     USE SIGNAL ;
-    ANTENNAGATEAREA 2.886000 ;
+    ANTENNAGATEAREA 1.926600 ;
     PORT
       LAYER Metal3 ;
         RECT 95.480 72.930 96.480 73.230 ;
@@ -343,7 +343,7 @@ MACRO tt_um_pettit_ttlc_7t
   PIN ui_in[7]
     DIRECTION INPUT ;
     USE SIGNAL ;
-    ANTENNAGATEAREA 0.452400 ;
+    ANTENNAGATEAREA 0.226200 ;
     PORT
       LAYER Metal3 ;
         RECT 95.480 103.170 96.480 103.470 ;
@@ -360,7 +360,7 @@ MACRO tt_um_pettit_ttlc_7t
   PIN uio_in[1]
     DIRECTION INPUT ;
     USE SIGNAL ;
-    ANTENNAGATEAREA 0.596700 ;
+    ANTENNAGATEAREA 0.533000 ;
     PORT
       LAYER Metal3 ;
         RECT 23.370 140.120 23.670 141.120 ;
@@ -530,7 +530,7 @@ MACRO tt_um_pettit_ttlc_7t
   PIN uio_out[6]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNADIFFAREA 0.591600 ;
+    ANTENNADIFFAREA 0.745200 ;
     PORT
       LAYER Metal3 ;
         RECT 65.610 140.120 65.910 141.120 ;
@@ -566,7 +566,7 @@ MACRO tt_um_pettit_ttlc_7t
   PIN uo_out[3]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNAGATEAREA 0.487500 ;
+    ANTENNAGATEAREA 0.569400 ;
     ANTENNADIFFAREA 0.591600 ;
     PORT
       LAYER Metal3 ;
@@ -576,7 +576,7 @@ MACRO tt_um_pettit_ttlc_7t
   PIN uo_out[4]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNAGATEAREA 0.423800 ;
+    ANTENNAGATEAREA 0.569400 ;
     ANTENNADIFFAREA 0.591600 ;
     PORT
       LAYER Metal3 ;
@@ -586,7 +586,7 @@ MACRO tt_um_pettit_ttlc_7t
   PIN uo_out[5]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNAGATEAREA 0.487500 ;
+    ANTENNAGATEAREA 0.505700 ;
     ANTENNADIFFAREA 0.591600 ;
     PORT
       LAYER Metal3 ;
@@ -596,7 +596,7 @@ MACRO tt_um_pettit_ttlc_7t
   PIN uo_out[6]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNAGATEAREA 0.487500 ;
+    ANTENNAGATEAREA 0.505700 ;
     ANTENNADIFFAREA 0.591600 ;
     PORT
       LAYER Metal3 ;
@@ -606,8 +606,7 @@ MACRO tt_um_pettit_ttlc_7t
   PIN uo_out[7]
     DIRECTION OUTPUT ;
     USE SIGNAL ;
-    ANTENNAGATEAREA 0.460200 ;
-    ANTENNADIFFAREA 0.591600 ;
+    ANTENNADIFFAREA 0.745200 ;
     PORT
       LAYER Metal3 ;
         RECT 95.480 133.410 96.480 133.710 ;
@@ -615,7 +614,7 @@ MACRO tt_um_pettit_ttlc_7t
   END uo_out[7]
   OBS
       LAYER GatPoly ;
-        RECT 3.470 3.030 95.895 140.990 ;
+        RECT 3.465 3.030 95.890 140.990 ;
       LAYER Metal1 ;
         RECT 2.880 141.020 96.320 141.340 ;
         RECT 2.880 140.720 96.140 141.020 ;
@@ -714,11 +713,11 @@ MACRO tt_um_pettit_ttlc_7t
         RECT 2.880 3.340 96.320 5.480 ;
         RECT 2.880 2.720 96.140 3.340 ;
       LAYER Metal2 ;
-        RECT 1.335 3.260 24.510 140.800 ;
-        RECT 26.130 3.260 26.430 140.800 ;
-        RECT 28.050 3.260 71.310 140.800 ;
-        RECT 72.930 3.260 73.230 140.800 ;
-        RECT 74.850 3.260 96.105 140.800 ;
+        RECT 1.335 2.795 24.510 140.720 ;
+        RECT 26.130 2.795 26.430 140.720 ;
+        RECT 28.050 2.795 71.310 140.720 ;
+        RECT 72.930 2.795 73.230 140.720 ;
+        RECT 74.850 2.795 96.105 140.720 ;
       LAYER Metal3 ;
         RECT 1.295 139.910 20.760 140.805 ;
         RECT 21.480 139.910 23.160 140.805 ;
@@ -796,9 +795,9 @@ MACRO tt_um_pettit_ttlc_7t
         RECT 1.295 25.650 2.670 27.270 ;
         RECT 1.295 12.150 96.145 25.650 ;
         RECT 1.295 10.530 2.670 12.150 ;
-        RECT 1.295 4.095 96.145 10.530 ;
+        RECT 1.295 2.840 96.145 10.530 ;
       LAYER Metal4 ;
-        RECT 3.260 4.055 95.620 140.845 ;
+        RECT 2.780 3.215 95.140 140.845 ;
   END
 END tt_um_pettit_ttlc_7t
 END LIBRARY
