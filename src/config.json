@@ -19,7 +19,7 @@
   "//": "AREA 0 as on the micro tile ports.",
   "SYNTH_STRATEGY": "AREA 0",
   "SYNTH_ABC_STRATEGY_SCRIPT": "dir::abc_area.abc",
-  "//abc": "Ken's ABC area script (strash, &deepsyn 60 s, dch, amap, mfsmap) in place of the generated AREA 0 script: 5.6% less cell area on the player, p9 (SYNTH_STRATEGY has no effect while it is set). &deepsyn stops 500 steps after its last improvement (-J 500 -T 0), not on a timer: on this design that gives p9's netlist byte for byte on any machine (the -T 60 of p9 gave the same here; -T 180 gave a different, larger one)",
+  "//abc": "ABC area script (strash, &deepsyn 60 s, dch, amap, mfsmap) in place of the generated AREA 0 script: 5.6% less cell area on the player, p9 (SYNTH_STRATEGY has no effect while it is set). &deepsyn stops 500 steps after its last improvement (-J 500 -T 0), not on a timer: on this design that gives p9's netlist byte for byte on any machine (the -T 60 of p9 gave the same here; -T 180 gave a different, larger one)",
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
