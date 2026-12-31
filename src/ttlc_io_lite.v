@@ -43,25 +43,30 @@ aligned to powers of two so the decode is a few bits wide:
    0x48          RR
    0x49          constant 0
    0x4A          constant 1
-   0x60 - 0x67   the direct flops: D0-4 are the direct outputs uo[7:3], read
-                 back; with DIRECT_FLOPS 8 (l10) D5-7 are three more storage
-                 bits with no pin, with 5 (the design since the PSRAM bits,
-                 2026-12-30) 0x65 - 0x67 read 0
+   0x50          PG, the storage page: address bit 11 of the PSRAM accesses
+                 (2026-12-30 evening: 4096 bits in two pages)
+   0x51          XIO: the PSRAM-range accesses go to the second select, uo[7],
+                 instead of the PSRAM's (uio[6]): an external device decodes
+                 the same SPI transactions as 2048 more inputs and outputs
+   0x60 - 0x67   the direct flops: D0-3 are the direct outputs uo[6:3], read
+                 back (uo[7] was D4 until the second select took the pin);
+                 with DIRECT_FLOPS 8 D4-7 are four more storage bits with
+                 no pin, with 4 (the design) 0x64 - 0x67 read 0
    address[7]    a PSRAM bit (psram_sel): what it reads is the bit the fetch
                  brought in for this instruction (psram_bit); a write to it
                  is the fetch's, nothing is written here
 
-DIRECT_FLOPS 5 or 8 (the design): the direct flops are their own flops from
+DIRECT_FLOPS 4 or 8 (the design): the direct flops are their own flops from
 0x60 and read back there.  DIRECT_FLOPS 0 (the l3 sizing variant): storage
-bits 0-4 are doubled onto the pins and 0x60 - 0x67 read 0.
-Everything else reads 0.  The outputs, the storage bits and the direct flops
-clear on reset.
+bits 0-3 are doubled onto the pins and 0x60 - 0x67 read 0.
+Everything else reads 0.  The outputs, the storage bits, the direct flops and
+the page bits clear on reset.
 ==============================================================================
 */
 module ttlc_io_lite
 #(
    parameter STORAGE      = 32,              // Storage bits: 32 or 16
-   parameter DIRECT_FLOPS = 5                // uo[7:3]: their own flops from 0x60 (5, or 8 with three storage-only) or storage bits 0-4 (0)
+   parameter DIRECT_FLOPS = 4                // uo[6:3]: their own flops from 0x60 (4, or 8 with four storage-only) or storage bits 0-3 (0)
 )
 (
    input  wire          clk,                 // System clock
@@ -74,26 +79,32 @@ module ttlc_io_lite
    output reg  [15:0]   output_pins,         // The 16 outputs to the chain scan
    output reg           data_out,            // The bit read, to the MC14500B's DATA
    input  wire [7:0]    port_in,             // The ui pins
-   output wire [4:0]    port_out,            // The direct outputs, uo[7:3]
+   output wire [3:0]    port_out,            // The direct outputs, uo[6:3]
    input  wire          psram_sel,           // The instruction's address[7]: a PSRAM bit
-   input  wire          psram_bit            // ... the bit the fetch read for it
+   input  wire          psram_bit,           // ... the bit the fetch read for it
+   output reg           pg,                  // PG (0x50): the storage page, address bit 11 of the PSRAM accesses
+   output reg           xio                  // XIO (0x51): the PSRAM-range accesses go to the second select (uo[7])
 );
 
    // The storage address width: 5 bits for 32 storage bits, 4 for 16
    localparam SW = STORAGE == 16 ? 4 : 5;
 
-   // The direct flops declared: at least the five pins (unused and removed with DIRECT_FLOPS 0)
-   localparam ND = DIRECT_FLOPS > 5 ? DIRECT_FLOPS : 5;
+   // The direct flops declared: at least the four pins (unused and removed with DIRECT_FLOPS 0)
+   localparam ND = DIRECT_FLOPS > 4 ? DIRECT_FLOPS : 4;
 
    reg  [STORAGE-1:0]   sto;                 // The storage bits
    reg  [ND-1:0]        direct;              // The direct flops: [4:0] the pins, [7:5] storage only
    wire                 direct_sel;          // A direct flop addressed (0x60 - 0x67, one that exists)
+   wire                 page_sel;            // PG or XIO addressed (0x50, 0x51)
 
    // 0x60 - 0x67: address[6:3] = 1100
    assign direct_sel = DIRECT_FLOPS != 0 && address[6:3] == 4'b1100 && address[2:0] < DIRECT_FLOPS;
 
-   // The direct output pins: the flops, or storage bits 0-4 in the sizing variant
-   assign port_out   = DIRECT_FLOPS != 0 ? direct[4:0] : sto[4:0];
+   // 0x50, 0x51: address[6:1] = 101000
+   assign page_sel   = address[6:1] == 6'b101000;
+
+   // The direct output pins: the flops, or storage bits 0-3 in the sizing variant
+   assign port_out   = DIRECT_FLOPS != 0 ? direct[3:0] : sto[3:0];
 
    /*
    =============================================================
@@ -112,8 +123,9 @@ module ttlc_io_lite
          // 0x20 - 0x3F the storage bits
          2'b01:   data_out = sto[address[SW-1:0]];
 
-         // 0x40 - 0x47 the ui pins, 0x48 RR, 0x49 zero, 0x4A one
-         2'b10:   data_out = address[3] ? (address[1] ? 1'b1 : (address[0] ? 1'b0 : rr_value)) :
+         // 0x40 - 0x47 the ui pins, 0x48 RR, 0x49 zero, 0x4A one; 0x50 PG, 0x51 XIO
+         2'b10:   data_out = address[4] ? (page_sel ? (address[0] ? xio : pg) : 1'b0) :
+                             address[3] ? (address[1] ? 1'b1 : (address[0] ? 1'b0 : rr_value)) :
                                           port_in[address[2:0]];
 
          // 0x60 - 0x67 the direct flops; everything else reads 0
@@ -123,8 +135,8 @@ module ttlc_io_lite
 
    /*
    =============================================================
-   The writes: the outputs, the storage bits and the direct flops (a
-   PSRAM bit's write is the fetch's)
+   The writes: the outputs, the storage bits, the direct flops and the
+   page bits (a PSRAM bit's write is the fetch's)
    =============================================================
    */
    always @(posedge clk)
@@ -134,6 +146,8 @@ module ttlc_io_lite
          output_pins <= 16'h0;
          sto         <= {STORAGE{1'b0}};
          direct      <= {ND{1'b0}};
+         pg          <= 1'b0;
+         xio         <= 1'b0;
       end
       else if (mem_write && !psram_sel)
       begin
@@ -148,6 +162,15 @@ module ttlc_io_lite
          // 0x60 - 0x67 the direct flops
          else if (direct_sel)
              direct[address[2:0]] <= data_in;
+
+         // 0x50 PG, 0x51 XIO
+         else if (page_sel)
+         begin
+             if (address[0])
+                 xio <= data_in;
+             else
+                 pg  <= data_in;
+         end
       end
    end
 

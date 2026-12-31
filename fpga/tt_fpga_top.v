@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // The player on the Tiny Tapeout FPGA breakout (iCE40UP5K, FabricFox pinout): the
 // shuttle's tt_fpga_top with the uio port narrowed to the TTLC-lite's seven pins: uio[6] is the
-// QSPI Pmod's first PSRAM's select, the design's output (the 2048 PSRAM bits); uio[7] (the
-// container's select on the chip, the Pmod's SECOND PSRAM's select) is driven high here, the
-// way the demo board holds the select.  Left as an unconnected inout it came out of yosys as
-// an output low: the second PSRAM was selected throughout, and the flash's stream to the
-// design broke after 32 bytes (2026-12-30).
+// QSPI Pmod's first PSRAM's select, the design's output (the 4096 PSRAM bits); uio[7] (the
+// container's select on the chip, the Pmod's SECOND PSRAM's select) is driven from uo[7],
+// the external I/O device's select, so that the second PSRAM stands in for that device on
+// the breakout (the XIO accesses reach it; it holds the X bits, as the bench's model does).
+// Before the page bits it was driven high, the way the demo board holds the select: left as
+// an unconnected inout it came out of yosys as an output low: the second PSRAM was selected
+// throughout, and the flash's stream to the design broke after 32 bytes (2026-12-30).
 `default_nettype none
 
 module tt_fpga_top (
@@ -36,13 +38,14 @@ module tt_fpga_top (
       .D_IN_0(uio_in)
   );
 
-  // the second PSRAM deselected (the container's select pin on the chip, high for this tile)
+  // the second PSRAM's select follows uo[7] (high but for the XIO accesses, high in reset):
+  // the external I/O device of the breakout test
   SB_IO #(
       .PIN_TYPE(6'b1010_01)
   ) uio7_pin (
       .PACKAGE_PIN(uio[7]),
       .OUTPUT_ENABLE(1'b1),
-      .D_OUT_0(1'b1)
+      .D_OUT_0(uo_out[7])
   );
 
   tt_um_pettit_ttlc_7t user_project (

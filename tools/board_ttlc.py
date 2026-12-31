@@ -7,9 +7,11 @@ Loads /bitstreams/tt_um_pettit_ttlc_7t.bin (fpga/ `make upload`), emulates the c
 74HC165 (16 inputs) and two 74HC595 (16 outputs) on the design's chain pins with two PIO
 state machines, clocks the design (16 MHz by default; the bitstream passes 24), releases the
 reset and runs test/io_test.asm's checks: every pattern on the chain's inputs and the direct
-inputs ui[6:1], the chain's outputs and the direct outputs uo[7:3] compared with the program's
-truth table (out8-13 go through bits in the Pmod's first PSRAM), the run pin, then prints PASS
-or FAIL.  --program names the assembled program (the
+inputs ui[6:1], the chain's outputs and the direct outputs uo[6:3] compared with the program's
+truth table (out8-13 go through bits in the Pmod's first PSRAM, out3 through its second page,
+out4 and out6 through the external I/O device on uo[7], which on the breakout is the Pmod's
+second PSRAM: the bitstream ties its select to uo[7]), uo[7] high between accesses, the run
+pin, then prints PASS or FAIL.  --program names the assembled program (the
 truth table is io_test.asm's; another program gets its outputs printed, not checked).
 Needs mpremote.  PORT defaults to the first /dev/cu.usbmodem*.
 """
@@ -30,7 +32,7 @@ tt.mode = RPMode.ASIC_RP_CONTROL
 tt.reset_project(True)
 tt.clock_project_stop()
 tt.uio_oe_pico.value = 0                                   # the QSPI pins are the design's
-Pin(tt.pins.uio6.gpio_num, Pin.OUT, value=1); Pin(tt.pins.uio7.gpio_num, Pin.OUT, value=1)   # the Pmod's PSRAMs deselected (the design has no uio[7:6])
+Pin(tt.pins.uio6.gpio_num, Pin.IN); Pin(tt.pins.uio7.gpio_num, Pin.IN)   # the PSRAMs' selects are the design's (uio[6]) and the bitstream's (uio[7] = uo[7])
 UI = tt.pins.ui_in0.gpio_num                               # ui[0] chain data in, ui[7:1] direct
 UO = tt.pins.uo_out0.gpio_num                              # uo[0] chain data out, uo[1] shift clock, uo[2] latch
 rp2.PIO(1).gpio_base(16)                                   # the design's pins are GPIO 17..40 (RP2350)
@@ -81,7 +83,7 @@ Pin(UI, Pin.OUT, value=0)
 sm_in = rp2.StateMachine(4, _hc165, freq=100_000_000, out_base=Pin(UI), in_base=Pin(UO))
 sm_out = rp2.StateMachine(5, _hc595, freq=100_000_000, in_base=Pin(UO))
 direct_in = [Pin(UI + i, Pin.OUT, value=0) for i in range(1, 8)]      # ui[1..7]; ui[7] = run
-direct_out = [Pin(UO + i, Pin.IN) for i in range(3, 8)]                # uo[3..7]
+direct_out = [Pin(UO + i, Pin.IN) for i in range(3, 8)]                # uo[3..6] the direct flops, uo[7] the external device's select
 
 def set_pattern(chain_in, ui):
     sm_in.put(chain_in << 16)
@@ -108,14 +110,18 @@ def fresh_word(timeout_ms=200):
 
 def direct():
     v = 0
-    for i in range(5):
+    for i in range(4):
         v |= direct_out[i]() << i
     return v
+
+def xsel_high():
+    return direct_out[4]() == 1
 
 def expect(chain_in, ui):
     i = lambda b: (chain_in >> b) & 1
     u = lambda b: (ui >> b) & 1
     out = ((i(0) & i(1)) | ((i(2) | i(3)) << 1) | ((1 ^ i(4) ^ i(5)) << 2) | (i(6) << 7)
+           | (i(12) << 3) | (i(13) << 4) | (i(14) << 5) | ((1 ^ i(13)) << 6)
            | (i(11) << 8) | ((i(9) & i(10)) << 9) | (i(8) << 10) | (i(7) << 11)
            | ((1 ^ u(4)) << 12) | (u(3) << 13) | (u(1) << 14) | (i(15) << 15))
     return out, u(1) | ((1 ^ u(2)) << 1)
@@ -139,14 +145,15 @@ for chain_in, ui in patterns:
     time.sleep_ms(20)                 # scans at this clock take well under a millisecond
     w = fresh_word()
     d = direct()
+    xs = xsel_high()
     if w is None:
         print("chain_in %%04x ui %%02x: NO SCAN" %% (chain_in, ui)); fails += 1; continue
     if check:
         eo, ed = expect(chain_in, ui)
-        ok = w == eo and d == ed
+        ok = w == eo and d == ed and xs
         fails += 0 if ok else 1
         print("chain_in %%04x ui %%02x -> outputs %%04x direct %%02x %%s" %% (chain_in, ui, w, d,
-              "ok" if ok else "FAIL (expected %%04x / %%02x)" %% (eo, ed)))
+              "ok" if ok else "FAIL (expected %%04x / %%02x%%s)" %% (eo, ed, "" if xs else ", uo[7] low")))
     else:
         print("chain_in %%04x ui %%02x -> outputs %%04x direct %%02x" %% (chain_in, ui, w, d))
 # the run pin: low stops the scans

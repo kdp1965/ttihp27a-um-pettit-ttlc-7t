@@ -1,8 +1,9 @@
 `default_nettype none
 `timescale 1ns / 1ps
-/* The TTLC-lite on its own with the QSPI Pmod's flash and first PSRAM on its uio pins and
- * one 74HC595 / 74HC165 pair (16 outputs, 16 inputs) on its chain pins; test.py drives the
- * rest. */
+/* The TTLC-lite on its own with the QSPI Pmod's flash and first PSRAM on its uio pins, the
+ * external I/O device on uo[7] (a second instance of the PSRAM model: it sees the same SPI
+ * transactions, selected by uo[7]) and one 74HC595 / 74HC165 pair (16 outputs, 16 inputs) on
+ * its chain pins; test.py drives the rest. */
 module tb ();
   initial begin
     $dumpfile("tb.fst");
@@ -34,9 +35,18 @@ module tb ();
       .drive(pdrive),
       .so   (pso)
   );
-  // SD3..SD0 are uio[5], uio[4], uio[2], uio[1]; the PSRAM's SO is SD1
+  // The external I/O device: the XIO accesses' select is uo[7], the same SCK, SI and SO
+  wire xdrive, xso;
+  psram_model xdev (
+      .cs_n (uo_out[7] | !rst_n),
+      .sck  (uio_out[3] & rst_n),
+      .si   (uio_oe[1] ? uio_out[1] : 1'b1),
+      .drive(xdrive),
+      .so   (xso)
+  );
+  // SD3..SD0 are uio[5], uio[4], uio[2], uio[1]; the PSRAM's SO is SD1 (the external device's too)
   assign uio_in = {uio_drive[6], fdrive ? {fq[3], fq[2], uio_drive[3], fq[1], fq[0], uio_drive[0]}
-                                        : {uio_drive[5:3], pdrive ? pso : uio_drive[2], uio_drive[1:0]}};
+                                        : {uio_drive[5:3], pdrive ? pso : xdrive ? xso : uio_drive[2], uio_drive[1:0]}};
 
   // The chain: two 74HC595 (shift on the clock's rising edge, outputs on the latch's
   // rising edge) and two 74HC165 (loaded while the latch is low, shifted on the clock's
@@ -59,7 +69,7 @@ module tb ();
 
   tt_um_pettit_ttlc_7t
 `ifndef GL_TEST
-  #(.DIRECT_FLOPS(`DIRECT_FLOPS))   // make DIRECT=0: the l3 variant (uo[7:3] = storage bits 0-4); 8: l10's
+  #(.DIRECT_FLOPS(`DIRECT_FLOPS))   // make DIRECT=0: the l3 variant (uo[6:3] = storage bits 0-3); 8: four storage-only flops more
 `endif
   user_project (
       .ui_in  (ui_in),

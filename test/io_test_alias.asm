@@ -1,10 +1,11 @@
-; The bench's program for the DIRECT_FLOPS=0 variant (uo[7:3] = S0-S4): io_test.asm with
+; The bench's program for the DIRECT_FLOPS=0 variant (uo[6:3] = S0-S3): io_test.asm with
 ; storage bits where it uses the direct flops; the same truth table.
 ;   out0 = in0 & in1      out1 = in2 | in3      out2 = in4 xnor in5    out7 = in6
+;   out3 = in12 (M5 on page 1)   out4 = in13 (X5)   out5 = in14 (PG read back, !XIO)   out6 = !in13 (X2047)
 ;   out8 = in11 (IEN from M77)     out9 = in9 & in10 (AND M2000)
 ;   out10 = in8 (M10: the skipped STOC left it)   out11 = in7 (M9: the disabled STO left it)
 ;   out12 = !ui4 (M2047)   out13 = ui3 (M5)
-;   out14 = S0 (read back)  out15 = in15 (through S5)   S0 = ui1   S1 = !ui2  (S0-S4 = uo[7:3])
+;   out14 = S0 (read back)  out15 = in15 (through S5)   S0 = ui1   S1 = !ui2  (S0-S3 = uo[6:3])
         IEN  ONE
         OEN  ONE
         LD   IN0
@@ -57,6 +58,36 @@
         STOC M10           ; skipped: RR is 0
         LD   M10
         STO  OUT10
+        LD   ONE           ; the page bits: page 1 of the PSRAM, M5 there is another bit
+        STO  PG
+        LD   IN12
+        STO  M5
+        LD   M5
+        STO  OUT3
+        LD   ZERO
+        STO  PG
+        LD   ONE           ; the external I/O device on uo[7]: its bits 5 and 2047
+        STO  XIO
+        LD   IN13
+        STO  X5
+        LD   X5
+        STO  OUT4
+        LD   IN13
+        STOC X2047
+        LD   X2047
+        STO  OUT6
+        LD   ZERO
+        STO  XIO
+        LD   IN14          ; the page bits read back: PG = in14, XIO = !in14, out5 = PG & !XIO
+        STO  PG
+        LDC  IN14
+        STO  XIO
+        LD   PG
+        ANDC XIO
+        STO  OUT5
+        LD   ZERO
+        STO  PG
+        STO  XIO
         JMP  sub
         LD   IN6
         SKZ

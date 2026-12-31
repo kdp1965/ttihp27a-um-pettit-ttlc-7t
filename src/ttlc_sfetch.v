@@ -25,11 +25,16 @@ ready low for the clock the core executes in; at its end the PC moves once -
 the jump's target, the return, nopf's zero, or on by one (two over a skipped
 jmp: the fetch sees the jmp opcode and consumes the target word itself).
 
-The PSRAM:  2048 bits in the Pmod's first PSRAM.  
+The PSRAM:  4096 bits in the Pmod's first PSRAM, in two pages of 2048.
 
 A word with address[7] set names a PSRAM bit, {word[15:12], address[6:0]}, kept as
-a byte (0 or 1) at that address.  The fetch does the access on the same
+a byte (0 or 1) at address {pg, bit} - pg is the I/O module's storage page bit
+(PG, 0x50), address bit 11 of the access.  The fetch does the access on the same
 SD0 / SD1 / SCK with the PSRAM's select (uio[6]) low and the flash's CS high.
+The select the top drives low is the PSRAM's, or uo[7] when the I/O module's
+XIO bit (0x51) is set: the same transactions then reach an external device
+(an FPGA, a PIO) that decodes them as 2048 more inputs and outputs; psram_cs_n
+here is "the access select is low", the top steers it to the pin.
 It uses single-line SPI with the command shifter the flash uses: an instruction
 that reads its bit (LD, LDC, AND, ANDC, OR, ORC, XNOR, IEN, OEN) is held
 with ready low while Fast Read 0x0B (command, address, eight wait clocks,
@@ -57,6 +62,7 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 1)
    output wire [PCW-1:0]  pc,
    input  wire            write,         // the core's WRITE (a STO / STOC executing with OEN)
    input  wire            data_out,      // the bit it writes
+   input  wire            pg,            // the storage page: address bit 11 of a PSRAM access (PG, 0x50)
    // the flash, and the PSRAM on the same SD0 / SD1 / SCK
    output reg             cs_n,
    output reg             psram_cs_n,
@@ -87,7 +93,7 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 1)
    // at the PC (32 bits), or the PSRAM's write (40: the byte is the bit) / fast read (32)
    // of the byte the instruction held in word names
    wire [10:0]    pbaddr   = {word[15:12], word[10:4]};
-   wire [39:0]    cmd_addr = psram ? (pwr ? {8'h02, 13'd0, pbaddr, 7'd0, wbit} : {8'h0b, 13'd0, pbaddr, 8'd0})
+   wire [39:0]    cmd_addr = psram ? (pwr ? {8'h02, 12'd0, pg, pbaddr, 7'd0, wbit} : {8'h0b, 12'd0, pg, pbaddr, 8'd0})
                                    : {8'h6b, BASE, r_pc, 1'b0, 8'd0};    // 8 + 9 + 14 + 1 = 32 bits
    wire [63:0]    cmd_sh   = {cmd_addr, 24'd0};                          // indexed by ~cnt, in range for any cnt
    wire           cmd_end  = cnt == (psram && pwr ? 6'd39 : 6'd31);

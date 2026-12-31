@@ -7,6 +7,7 @@
 TOP  = tt_um_pettit_ttlc_7t
 NAME = $(TOP)$(if $(PSRAM_HOST),_host,)
 DEFS = $(if $(PSRAM_HOST),-DPSRAM_HOST,)   # make PSRAM_HOST=1: uio[6] an input in reset, for tools/board_psram.py
+SEED ?= 12                     # the placement seed: of 13 tried, 12 makes the most of 24 MHz (25.1; 10 fails since the page bits)
 FREQ ?= 24                     # the core latches the instruction at the falling edge: nextpnr makes 24.5-26 MHz of it; 32 fails timing
 PORT ?= auto
 OSS_CAD ?= $(HOME)/.cache/oss-cad/oss-cad-suite/bin
@@ -17,7 +18,7 @@ all: $(B)/$(NAME).bin
 $(B)/$(NAME).bin: tt_fpga_top.v $(SRC) tt_fpga_fabricfoxv2.pcf
 	mkdir -p $(B)
 	yosys -q -l $(B)/01-synth.log -DSYNTH $(DEFS) -p 'read_verilog -sv tt_fpga_top.v $(SRC); synth_ice40 -top tt_fpga_top -json $(B)/$(NAME).json'
-	nextpnr-ice40 -q -l $(B)/02-nextpnr.log --pcf-allow-unconstrained --seed 10 --freq $(FREQ) --package sg48 --up5k --asc $(B)/$(NAME).asc --pcf tt_fpga_fabricfoxv2.pcf --json $(B)/$(NAME).json
+	nextpnr-ice40 -q -l $(B)/02-nextpnr.log --pcf-allow-unconstrained --seed $(SEED) --freq $(FREQ) --package sg48 --up5k --asc $(B)/$(NAME).asc --pcf tt_fpga_fabricfoxv2.pcf --json $(B)/$(NAME).json
 	icepack $(B)/$(NAME).asc $@
 upload: $(B)/$(NAME).bin
 	mpremote connect $(PORT) cp $< :/bitstreams/$(NAME).bin

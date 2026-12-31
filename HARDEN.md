@@ -399,3 +399,58 @@ upload` puts it back) and every upload is hash-checked since.
     on SCK, SD0-3 and the two selects are harmless). Diagnosed with a 2 ms reset burst inside
     a timed Logic 2 capture, decoded per flash transaction against the assembled image.
   - `board_ttlc.py`'s pass count now gives up after 2 s (it hung forever on the dead stream).
+
+## The page bits: a second PSRAM page and a second select for external I/O (2026-12-30 evening)
+
+Ken's idea, after the 2048 PSRAM bits: "a page bit to direct the reads/writes to the same SPI
+(SCK, MOSI, MISO) but a different CS. Steal one of the fixed outputs. Then an external
+device (FPGA, PIO, etc.) could decode that SPI transaction as extended I/O signals. Or a
+combination of the two ... two page bits, one for extending storage to 4K, the other for
+extending I/O." The fetch already makes a complete SPI transaction of every PSRAM access, so
+the design is two flops and the steering of one select:
+
+- `PG` (0x50) is bit 11 of the 24-bit address the fetch sends (the field was zeros): the
+  2048 `M` bits live on two pages of the PSRAM, 4096 bytes.
+- `XIO` (0x51): while set, the access's select goes out on `uo[7]` and `uio[6]` stays high;
+  an external device decoding Fast Read 0x0B (byte on SO, bit 0 the input) and Write 0x02
+  (bit 0 the output) gives the program 2048 inputs and outputs more, read and written with
+  the same instructions (`X0-X2047` in the assembler, the `M` addresses under another name).
+  `PG` applies to those accesses too.
+- `uo[7]` was `D4`; the direct flops are `D0-3` on `uo[6:3]` (`DIRECT_FLOPS` 4, 8 or 0).
+- Both bits clear at reset, are written and read back like any bit (0x50, 0x51 decode as
+  `address[6:1] == 101000`), and change only when a store to them executes, while the flash
+  streams and the access select is high: neither select glitches. Both selects are high in
+  reset and between accesses.
+
+The RTL: `ttlc_sfetch.v` takes `pg` into `cmd_addr`; `ttlc_io_lite.v` has the two flops and
+their decode (`page_sel`), four direct pins; the top steers `psram_cs_n` to `uio[6]` or
+`uo[7]` by `xio`. The bench: a second instance of `psram_model.v` (`xdev`, SIZE 4096 for
+both) on `uo[7]`, its SO into SD1 when it drives; `io_test.asm` grew from 70 to 100 words
+(M5 on page 1 to out3, X5 and X2047 to out4 / out6, `PG = in14` and `XIO = !in14` read back
+into out5); `check_io` compares both models' bytes (the PSRAM's seven and the external
+device's two written, fifteen and ten untouched) and `uo[7]` high between accesses;
+`check_flash_transactions` expects 3 / 5 + 18 flash reads a pass (14 PSRAM, 4 external
+accesses) and 7 + 7 / 2 + 2 transactions. RTL 3/3 with `DIRECT` 4, 0 and 8.
+
+**On the breakout, with the second PSRAM as the external device**: `fpga/tt_fpga_top.v` now
+drives `uio[7]` (the Pmod's second PSRAM's select) from `uo[7]` instead of high, so the `X`
+bits are that PSRAM's bytes; `board_ttlc.py` checks the four direct pins, `uo[7]` high and
+the new truth table, and leaves `uio[6]` and `uio[7]` as inputs (it had driven both high from
+the RP2 while the design drove `uio[6]`: no harm came of it, but the selects are the
+design's). The bitstream is 526 LCs; nextpnr's seed 10 made 23.6 MHz of the half-cycle path
+this time, a sweep of 13 seeds 23.6-25.1 (eight pass 24), `SEED ?= 12` in `fpga/Makefile`
+(25.1 MHz). `board_flash.py` wants a Python with the `mpremote` module (`~/venvs/tinyvoice`
+here; the first run against the old image showed exactly out3-6 missing). PASS at 16 and
+24 MHz, all thirteen patterns, 200 passes of the 100-word program (eighteen PSRAM and
+external accesses each) in 55.2 ms at 16 MHz and 36.5 ms at 24 MHz (276 / 182 us a pass).
+
+- **l12** (`make -C harden harden TAG=l12 OVERLAY=density86.json`: l11's recipe): clean in 7
+  router iterations (776 750 960 151 10 2 0). 1909 instances, 10789 um2 = 83.4% (l11 10693,
+  82.7%: +96 um2 for the two page flops, their decode, the address bit and the select steering,
+  less `D4`), 169 flops (l11 168), 26895 um of wire (l11 28050), hold +0.123 ns at the fast
+  corner, setup +3.14 ns at 20 ns at the slow one, every signoff count 0, LVS clean; global
+  routing Metal2 82.3% / Metal3 56.6% / Metal4 24.0% (l11 84.6 / 61.4 / 26.9); synthesis 9503
+  um2 (l11 9370). `make check RUN=runs/l12` OK; gate level 3/3 from seeds 1 and 2
+  (`GL_INIT_SEED`), 169 flops deposited. NOT promoted (`local_build/` is l11); the 7T projects
+  tile's `macros/` hold it for its chain (c9's container run with the l12 views, the external
+  device model added to that bench).

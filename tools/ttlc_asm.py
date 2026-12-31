@@ -7,9 +7,11 @@ in the image (the fetch takes the first nibble of a word from the high nibble of
 byte).  A JMP takes two words: {0x00, 0xC} and the target's word address.  Lines:
 "[label:] OPCODE [operand] [; comment]"; operands are a number (the 12 bits {hi, address}),
 a label (JMP) or a symbol of the I/O map (OUT0-15, IN0-15, S0-31, P0-7, RR, ZERO, ONE,
-D0-4: the direct flops on uo[7:3], read back; in the DIRECT_FLOPS=0 variant S0-S4 drive
-those pins and D0-4 read 0) or of the PSRAM, M0-M2047: bit n is address 0x80 | (n & 0x7F)
-with hi = n >> 7, a byte of the Pmod's first PSRAM.
+D0-3: the direct flops on uo[6:3], read back; in the DIRECT_FLOPS=0 variant S0-S3 drive
+those pins and D0-3 read 0; PG and XIO, the page bits) or of the PSRAM, M0-M2047: bit n
+is address 0x80 | (n & 0x7F) with hi = n >> 7, a byte of the Pmod's first PSRAM, on the
+page PG selects.  X0-X2047 are the same addresses under another name, for the bits of the
+external I/O device the accesses reach while XIO is set.
 """
 import re
 import struct
@@ -17,13 +19,14 @@ import sys
 
 OPS = {"NOPO": 0, "LD": 1, "LDC": 2, "AND": 3, "ANDC": 4, "OR": 5, "ORC": 6, "XNOR": 7,
        "STO": 8, "STOC": 9, "IEN": 10, "OEN": 11, "JMP": 12, "RTN": 13, "SKZ": 14, "NOPF": 15}
-SYMBOLS = {"RR": 0x48, "ZERO": 0x49, "ONE": 0x4A}
+SYMBOLS = {"RR": 0x48, "ZERO": 0x49, "ONE": 0x4A, "PG": 0x50, "XIO": 0x51}
 SYMBOLS.update({"OUT%d" % i: i for i in range(16)})
 SYMBOLS.update({"IN%d" % i: 0x10 + i for i in range(16)})
 SYMBOLS.update({"S%d" % i: 0x20 + i for i in range(32)})
 SYMBOLS.update({"P%d" % i: 0x40 + i for i in range(8)})
-SYMBOLS.update({"D%d" % i: 0x60 + i for i in range(5)})
+SYMBOLS.update({"D%d" % i: 0x60 + i for i in range(4)})
 SYMBOLS.update({"M%d" % i: ((i >> 7) << 8) | 0x80 | (i & 0x7F) for i in range(2048)})
+SYMBOLS.update({"X%d" % i: ((i >> 7) << 8) | 0x80 | (i & 0x7F) for i in range(2048)})
 
 
 def assemble(text):

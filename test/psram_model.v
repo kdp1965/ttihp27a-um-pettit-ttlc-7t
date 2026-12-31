@@ -1,6 +1,7 @@
 `default_nettype none
 `timescale 1ns / 1ps
-/* An APS6404L-like PSRAM for the bench, SPI mode only: Write (0x02: the command and a
+/* An APS6404L-like PSRAM for the bench, SPI mode only (also the model of the external I/O
+ * device on uo[7]: it sees the same transactions): Write (0x02: the command and a
  * 24-bit address on SI, then a byte every eight SCK while CS stays low) and Fast Read
  * (0x0B: the command and address, eight wait clocks, then the bytes on SO from the falling
  * edge of SCK, the high bit first, from the falling edge of the last wait clock).  The
@@ -9,7 +10,7 @@
  * know are counted (ncem, nsetup, nbad).  The contents start as (7 i + 3) & 0xFF, bytes
  * that are neither 0 nor 1 as a rule: a bit read before it was written shows. */
 module psram_model #(
-    parameter SIZE = 2048,
+    parameter SIZE = 4096,                // bytes: the two pages of 2048 bits
     parameter TCEM = 8000                 // ns
 ) (
     input  wire cs_n,
