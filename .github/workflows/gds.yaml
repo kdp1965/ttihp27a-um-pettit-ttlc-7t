@@ -78,6 +78,32 @@ jobs:
           lef_path: harden/runs/${{ env.TAG }}/final/lef/${{ steps.top_module.outputs.TOP_MODULE }}.lef
           verilog_path: harden/runs/${{ env.TAG }}/final/nl/${{ steps.top_module.outputs.TOP_MODULE }}.nl.v
 
+      # The action above renders the 2D preview the viewer job publishes with the
+      # shuttle's tools, which reject info.yaml's `tiles: tall` (the 1x2 micro tile of
+      # the 7T projects container is not in their tile table) and so left no gds_render
+      # artifact. The render again here, with the tile taught to a tools checkout of our
+      # own first (tools/tt_tall_tile.py, as the docs workflow does).
+      - name: Checkout tt-support-tools repo
+        uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          path: tt
+          ref: main
+
+      - name: Render the 2D preview with the tall tile known
+        run: |
+          pip install -r tt/requirements.txt
+          python tools/tt_tall_tile.py tt
+          GDS_PATH=harden/runs/$TAG/final/gds/${{ steps.top_module.outputs.TOP_MODULE }}.gds \
+            ./tt/tt_tool.py --create-png --pdk ihp-sg13cmos5l
+          test -f gds_render.png
+
+      - name: Upload gds_render (png) artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: gds_render
+          path: gds_render.png
+
   gl_test:
     needs: gds
     runs-on: ubuntu-26.04

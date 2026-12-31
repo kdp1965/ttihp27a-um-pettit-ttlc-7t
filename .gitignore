@@ -31,3 +31,5 @@ test/io_test*.lst
 # the datasheet build (tt_tool.py --create-pdf, the docs workflow)
 datasheet.pdf
 docs/doc.typ
+gds_render.png
+gds_render_preview.svg
