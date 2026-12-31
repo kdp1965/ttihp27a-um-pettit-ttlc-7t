@@ -5,15 +5,17 @@
 [![docs](../../actions/workflows/docs.yaml/badge.svg)](../../actions/workflows/docs.yaml)
 [![fpga](../../actions/workflows/fpga.yaml/badge.svg)](../../actions/workflows/fpga.yaml)
 
-`tt_um_pettit_ttlc_7t` is the Tiny Tapeout Logic Controller of Ken's LISA chips
+This is the Tiny Tapeout Logic Controller from the LISA chips
 ([ttsky26d-um-lisa-ttlc](https://github.com/kdp1965/ttsky26d-um-lisa-ttlc)) cut down to a
-micro tile of a custom shape: the MC14500B industrial control unit (one bit, sixteen
-instructions, the LISA repository's `mc14500b.v` unchanged), its program streamed from the
-flash of the Tiny Tapeout QSPI Pmod one 16-bit word per instruction, a bit-addressed I/O
-space of 16 outputs and 16 inputs on one 74HC595 / 74HC165 chain, 32 storage bits, six
-direct inputs, eight direct flops with readback (five of them the direct outputs), and a
-one-deep subroutine stack. The tile
-is the **1x2 micro tile** of Ken's 7T projects container
+micro tile of a custom shape.  It uses the MC14500B industrial control unit (one bit, sixteen
+instructions, the LISA repository's `mc14500b.v` with one fix: `WRITE` followed by `SKZ` no longer
+writes), with the program streamed from the flash of the Tiny Tapeout QSPI Pmod one 16-bit word
+per instruction, a bit-addressed I/O space of 16 outputs and 16 inputs on one 74HC595 /
+74HC165 chain, 32 storage bits, six direct inputs, five direct outputs with readback, 2048
+bits more in the Pmod's first PSRAM (a byte each, read and written by the fetch over the
+same pins, the program stream restarted after), and a one-deep subroutine stack.
+
+The tile is the **1x2 micro tile** of my 7T project container
 ([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects),
 a 1x1 Tiny Tapeout tile for ttihp27a built like the shuttle's micro tile container, whose left
 column is one slot two micro tiles high and 10 um wider, with the seven uio pins the container's
@@ -21,18 +23,19 @@ select leaves free brought to it), hardened in Michael Bell's seven-track cell l
 ([ihp-cmos5l-7t](https://github.com/MichaelBell/ihp-cmos5l-7t), `sg13cmos5l7t`). The second
 7T projects tile holds this controller in the 1x2 slot and the MicroCPU's 7T port
 ([ttihp27a-um-pettit-microcpu-7t](https://github.com/kdp1965/ttihp27a-um-pettit-microcpu-7t))
-in a micro slot, with a third 7T experiment to come. The design began as `ttlc/` of the
-container's repository on the night of 2026-12-29 and moved here on 2026-12-30 with its
-history (HARDEN.md).
+in a micro slot, with a third 7T experiment to come.
 
 `docs/info.md` is the datasheet: the instruction word, the fetch, the I/O map, the chain
-scan, the pins, how to test it. In short: a program is 16-bit words `{0, address[7:0],
-opcode[3:0]}`, one MC14500B instruction each, in the flash (`tools/ttlc_asm.py` assembles
-it); the fetch reads them with Fast Read Quad Output as the player of the same tile reads its
-audio, one word in flight, the clock stopped while the core holds; `NOPO` scans the chain
-(16 bits out to the 74HC595s, 16 bits in from the 74HC165s), `NOPF` starts the program over,
-`JMP` calls and `RTN` returns; `ui[7]` runs it; in reset every uio pin is an input, so the
-host programs the flash then.
+scan, the pins, how to test it. In short: a program is 16-bit words `{hi[3:0],
+address[7:0], opcode[3:0]}`, one MC14500B instruction each, in the flash (`tools/ttlc_asm.py`
+assembles it); the fetch reads them with Fast Read Quad Output as the player of the same tile
+reads its audio, one word in flight, the clock stopped while the core holds; an address with
+bit 7 set is one of the 2048 PSRAM bits `{hi, address[6:0]}`, which the fetch reads (Fast
+Read 0x0B, before the instruction issues) or writes (0x02, after a store executes) in plain
+SPI with the PSRAM's select on `uio[6]` low, then restarts the flash at the PC; `NOPO` scans
+the chain (16 bits out to the 74HC595s, 16 bits in from the 74HC165s), `NOPF` starts the
+program over, `JMP` calls and `RTN` returns; `ui[7]` runs it; in reset every flash pin is an
+input and the PSRAM's select is high, so the host programs the flash then.
 
 | | |
 |---|---|
@@ -40,8 +43,9 @@ host programs the flash then.
 | `ui[6:1]` | direct inputs (the map's P1-P6) |
 | `ui[7]` | run |
 | `uo[0]`, `uo[1]`, `uo[2]` | chain data out (to the 74HC595s), shift clock, latch |
-| `uo[7:3]` | direct outputs D0-D4 (their own flops, read back at 0x60-0x64; D5-D7 at 0x65-0x67 are three more storage bits with no pin) |
-| `uio[0]` CS, `uio[1]` SD0, `uio[2]` SD1, `uio[3]` SCK, `uio[4]` SD2, `uio[5]` SD3 | the QSPI flash |
+| `uo[7:3]` | direct outputs D0-D4 (their own flops, read back at 0x60-0x64) |
+| `uio[0]` CS, `uio[1]` SD0, `uio[2]` SD1, `uio[3]` SCK, `uio[4]` SD2, `uio[5]` SD3 | the QSPI flash (SD0, SD1 and SCK the PSRAM's SI, SO and SCK too) |
+| `uio[6]` | the Pmod's first PSRAM's chip select (the 2048 bits M0-M2047) |
 
 ## Hardening
 
@@ -65,10 +69,13 @@ is l7:
 
 `test/`: cocotb on Icarus, the design with a flash model on its QSPI pins (`flash_model.v`,
 with a check of the CS-to-SCK setup the first FPGA run taught) holding `io_test.asm`
-assembled, the chain modelled as two 74HC595 and two 74HC165, patterns on the chain's inputs
+assembled and a PSRAM model (`psram_model.v`: 0x02 and 0x0B in SPI mode, the tCEM check) on
+`uio[6]`, the chain modelled as two 74HC595 and two 74HC165, patterns on the chain's inputs
 and the direct pins, the outputs checked after every scan: every instruction class, a
-subroutine, a skipped and a taken jump, the run pin, the flash transactions. `make` runs the
-RTL (`DIRECT=0` the variant whose direct outputs are storage bits, `io_test_alias.asm`);
+subroutine, a skipped and a taken jump, the PSRAM bits (written, read back, left alone by a
+disabled and a skipped store; the model's bytes checked too), the run pin, the flash and
+PSRAM transactions. `make` runs the RTL (`DIRECT=0` the variant whose direct outputs are
+storage bits, `io_test_alias.asm`; `DIRECT=8` l10's eight direct flops);
 `make -C harden gl RUN=runs/<tag>` the hardened netlist with the 7T library's models, every
 flop given a random power-up value first (`GL_INIT_SEED`, `init_flops` in `test.py`: a
 synchronous reset that ABC folds into a flop's own cone never clears a simulated X, and
@@ -85,5 +92,10 @@ Suite (24 MHz: the core latches its instruction on the falling clock edge, so ne
 board (the design in reset, its uio pins inputs); `python3 tools/board_ttlc.py --clock 24e6`
 emulates the chain with two PIO state machines of the board's RP2, runs the program and
 checks `io_test.asm`'s truth table on every pattern, the run pin included: PASS at 16 and
-24 MHz, 2000 passes of the 36-word program in 58 ms at 24 MHz (three flash transactions and
-one scan a pass).
+24 MHz with the Pmod's first PSRAM holding the bits, 200 passes of the 70-word program in
+25.7 ms at 24 MHz (three flash transactions, twelve PSRAM accesses and one scan a pass).
+`python3 tools/board_psram.py` checks that PSRAM from the board itself through the
+`PSRAM_HOST=1` bitstream. The wrapper drives uio[7], the second PSRAM's select, high (left
+unconnected it came out an output low and selected that PSRAM throughout), and a
+logic-analyzer lead on uio[0] breaks the flash's quad stream: probe the other pins
+(HARDEN.md, l11).

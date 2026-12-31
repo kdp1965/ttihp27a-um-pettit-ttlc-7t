@@ -261,7 +261,10 @@ module mc14500b
    the next one, so ttlc_io, sampling on the rising edge, sees it exactly
    once.  (TT07 made the same pulse from two flops resetting each other
    asynchronously, which the LibreLane flow's Yosys check reports as a logic
-   loop.)
+   loop.)  Not for a sto / stoc that SKZ skips (2026-12-30): the instruction
+   register takes a NOPO for it, but the strobe looked at the opcode on the
+   bus alone and wrote the don't-care DATA_OUT - the TT07, ttsky26d and
+   ttgfboat cores have that.
    ================================================================================
    */
    always @(negedge clk)
@@ -269,7 +272,7 @@ module mc14500b
       if (RST)
          r_sto1 <= 1'b0;
       else
-         r_sto1 <= r_run & !r_stall & (inst_in == 4'h8 || inst_in == 4'h9);
+         r_sto1 <= r_run & !r_stall & !r_skip & (inst_in == 4'h8 || inst_in == 4'h9);
    end
 
 `ifdef SIMULATION

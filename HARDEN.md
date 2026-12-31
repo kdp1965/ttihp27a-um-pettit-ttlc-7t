@@ -319,3 +319,81 @@ upload` puts it back) and every upload is hash-checked since.
   segments, none in a lane. 158 flops. `make check RUN=runs/l10` OK; gate level 3/3 from
   seeds 1 and 2. The projects tile's chain on its c8 with l10: its HARDEN.md. NOT
   promoted: `local_build/` is l8 until Ken's word.
+
+## l11: 2048 bits in the PSRAM (2026-12-30, branch tall-v2)
+
+- **The idea** (Ken, on the tile's spare room: "Just adding more storage flops would be easy
+  but boring. So I am wondering about using that new CS we have to the PSRAM and if there is
+  a way to address some number of 'bits' for write/read in the PSRAM ... Of course this would
+  mean stalling the core for the PSRAM access and re-starting the streaming instruction
+  flash"; the scope: "With just 16 in / 16 out, direct 2048 bits should be good. If it can
+  keep at least 5 of the direct outputs without alias, that would be good too but not
+  required"). The instruction word had four spare bits and the I/O address a spare bit 7
+  (0x80 aliased 0x00 in l10): address[7] set now names a PSRAM bit, `{word[15:12],
+  address[6:0]}` = 2048 of them, a byte (0 or 1) each in the Pmod's first PSRAM, whose
+  select is the tall tile's uio[6]. No bank register.
+- **The RTL** (`ttlc_sfetch.v`): the command shifter's word is 40 bits and a mux of three
+  (the flash's 0x6B at the PC; the PSRAM's Fast Read 0x0B of the byte; its Write 0x02 of the
+  byte with the bit, 40 bits), the select a second CS output (`psram_cs_n`, idle high, high
+  in reset), two states more (`S_PDATA`: the byte on SD1, its last bit kept in `psram_bit`;
+  `S_HOLD`: the select up while the word executes). A word completing in S_DATA whose
+  address[7] is set and whose opcode reads its bit (1-7, A, B) is held with `pread` (ready
+  low) through a restart + 0x0B + 8 wait clocks + 8 data clocks, then issued; the I/O module
+  (`ttlc_io_lite.v`) returns `psram_bit` as DATA for any address[7] and writes nothing there.
+  A STO / STOC executes first; at its EXEC, `inst[11] && write` (the core's WRITE strobe, so
+  an OEN-disabled or skipped store writes nothing) starts restart + 0x02 + the byte, then the
+  flash's command at the PC again. Costs: a read instruction about 190 clocks in place of
+  10, a store about 170; the select is low about 100 clocks at most, so tCEM (8 us) holds
+  from 13 MHz up. Read instructions SKZ skips still fetch their bit (the core makes the NOPO).
+  The five direct output flops stay their own (`DIRECT_FLOPS` is now a count: 5 the design,
+  8 l10's, 0 the alias variant); D5-7 went.
+- **A bug in the MC14500B core, found by the new test** (`mc14500b.v`, the LISA
+  repository's): the WRITE strobe `r_sto1` was `r_run & !r_stall & (inst_in == 8 || 9)` -
+  the opcode on the bus, not the instruction register, which the skip turns into a NOPO. A
+  `STO` / `STOC` after a taken `SKZ` therefore still wrote, and wrote the don't-care branch of
+  DATA_OUT (`1'bx` in simulation: the bench's first run put X into a PSRAM byte and from
+  there onto an output; in silicon whatever the synthesizer made of it). The TT07, ttsky26d
+  and ttgfboat cores have the same line; their tests only skip a `JMP`. Fixed here with
+  `& !r_skip`; the test program has a skipped `STOC` whose bit must stay.
+- **The bench**: `psram_model.v` (0x02 and 0x0B in SPI mode, bytes starting as neither 0 nor
+  1, the select's setup and tCEM checked, unknown commands counted) on uio[6] beside the flash
+  model; `io_test.asm` has eight PSRAM instructions (M5 and M2047 written and read back onto
+  out13 / out12 in place of D7 / D5, an `AND M2000`, `IEN M77`, a `STO M9` with OEN off and
+  a `STOC M10` SKZ skips, which must leave the bytes; `io_test_alias.asm` the same) and the
+  truth table out8-13; `check_io` also compares the model's bytes (the six written, eleven
+  untouched); `check_flash_transactions` expects 15 / 17 flash reads a pass (3 / 5 + 12
+  restarts) and 6 + 6 PSRAM transactions. The assembler has `M0-M2047` (and D0-4 only).
+  RTL 3/3 with DIRECT 5, 0 and 8.
+- **l11** (`make -C harden harden TAG=l11 OVERLAY=density86.json`: l10's recipe, 13
+  minutes): clean in 6 router iterations (972 862 972 67 8 0). 1877 instances, 1243 cells,
+  10693 um2 = 82.7% (l10 9950, 76.9%: +743 um2 for the 40-bit shifter mux, the second CS,
+  the two states, the byte capture and the decode, less the three flops), 168 flops (l10
+  158), 28050 um of wire (21470), hold +0.126 ns at the fast corner, setup +3.49 ns at 20 ns
+  at the slow one, every signoff count 0; global routing Metal2 84.6% / Metal3 61.4% /
+  Metal4 26.9% (l10 72.5 / 45.7 / 14.6). `make check RUN=runs/l11` OK; gate level 3/3 from
+  seeds 1 and 2 (`GL_INIT_SEED`). The FPGA bitstream: 525 LCs, 25.9 MHz (24 passes).
+  NOT promoted: `local_build/` is l8 until Ken's word.
+- **On the breakout, with the real APS6404L** (the afternoon): `board_ttlc.py` PASS at 16
+  and 24 MHz, all thirteen patterns with the six PSRAM-sourced outputs, 200 passes of the
+  70-word program (twelve PSRAM accesses each) in 38.6 ms at 16 MHz and 25.7 ms at 24 MHz
+  (193 / 128 us a pass). The Saleae on the Pmod shows the fetch's transactions as the model
+  has them: a write `02 00 00 05 00`, 40 clocks, the select low 5.06 us; a read
+  `0b 00 07 ff`, eight wait clocks, the byte on SD1 (`01` for the bit written 1), 48 clocks,
+  6.06 us; 12 us from one access to the next (the restart and the flash command between).
+  `board_psram.py` (the host's own SPI through the `_host` bitstream) reads the ID
+  `0d 5d`, writes and reads back the seven bytes and a 16-byte pattern with 03h and 0Bh:
+  PASS. Two afternoons' worth of lessons on the way, neither in the RTL:
+  - The FPGA wrapper left `uio[7]` an unconnected `inout`; yosys made it an output driving
+    low, so the Pmod's SECOND PSRAM was selected the whole time (the board's GPIO 32 read 0
+    whatever it did; the part answered the host's 9Fh traffic on SD1 and the first PSRAM's
+    bits read 0). `fpga/tt_fpga_top.v` now drives uio[7] high, the level the chip's container
+    select has when this tile is selected.
+  - A Saleae lead on uio[0], the flash's CS, breaks the flash's quad stream: whenever a `0`
+    nibble is followed by `f` (all four data lines rising together) the W25Q aborts the read
+    and floats its outputs; the core reads a stray RTN or NOPF out of the floating nibble and
+    the program restarts at word 0, so nothing past `STO OUT15` (00f8, word 15) ever ran.
+    `0 -> 7` (three lines) is fine, any position and opcode with `00fX` fails, the committed
+    l10 does the same with the lead on, and with the lead off everything passes (the leads
+    on SCK, SD0-3 and the two selects are harmless). Diagnosed with a 2 ms reset burst inside
+    a timed Logic 2 capture, decoded per flash transaction against the assembled image.
+  - `board_ttlc.py`'s pass count now gives up after 2 s (it hung forever on the dead stream).

@@ -6,12 +6,13 @@ sixteen instructions read or write one bit of an I/O space, and whose programs a
 logic of relays written out as loads, ANDs, ORs and stores. It is the Tiny Tapeout Logic
 Controller of Ken's LISA chips cut down to a micro tile: the core, a streaming instruction
 fetch from the flash of the Tiny Tapeout QSPI Pmod, one chain of shift registers for 16
-outputs and 16 inputs, 32 storage bits, six direct inputs and eight direct flops, five of
-them the direct outputs. On the
+outputs and 16 inputs, 32 storage bits, six direct inputs, five direct outputs with readback,
+and 2048 more bits kept in the Pmod's first PSRAM, a byte each, read and written by the fetch
+over the same QSPI pins. On the
 **1x2 micro tile** of the 7T projects container
 ([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects)):
 96.48 x 141.12 um of IHP SG13CMOS5L, two micro tiles high, with `uio[5:0]` for the flash
-and `uio[6]` holding the Pmod's first PSRAM deselected,
+and `uio[6]` the Pmod's first PSRAM's select,
 hardened in Michael Bell's seven-track standard cell library (`sg13cmos5l7t`). About 155
 flops and 8640 um2 of cells, 78% of the tile's core.
 
@@ -50,6 +51,22 @@ with CS still low, while the core holds. A `JMP`, a `RTN` or a `NOPF` raises CS 
 re-issues the command at the new address. The fetch has no stack of its own beyond the one
 return address, no cache and no buffer.
 
+The same fetch reaches the PSRAM. An instruction whose address bit 7 is set names one of
+2048 bits, `{word[15:12], address[6:0]}`, kept as a byte (0 or 1) at that address of the
+Pmod's first PSRAM (the four high bits of the word, spare before, are the bit's high bits).
+When such a word arrives and its instruction reads its bit (`LD`, `LDC`, `AND`, `ANDC`,
+`OR`, `ORC`, `XNOR`, `IEN`, `OEN`), the fetch raises the flash's CS, lowers the PSRAM's
+(`uio[6]`) and sends Fast Read 0x0B in plain SPI with the shifter it sends the flash's
+command with: the command and a 24-bit address on SD0 (`uio[1]`), eight wait clocks, then
+the byte on SO (SD1, `uio[2]`); the byte's last bit is the bit, the instruction is issued to
+the core with it as its DATA, and the fetch restarts the flash at the PC. A `STO` or `STOC`
+executes first; if the core's WRITE strobe is up (not for a store `SKZ` skipped or OEN
+disabled) the fetch writes the bit the same way (Write 0x02, the address, the byte), then
+restarts the flash. A read instruction costs about 190 clocks instead of 10, a store about
+170; the PSRAM's select is low for about 100 clocks at most, which keeps its 8 us limit on
+a transaction (tCEM) from a 13 MHz clock up. Nothing of this touches the flash's quad
+read: the PSRAM is addressed in SPI mode, as it powers up, and only SD0 and SD1 carry it.
+
 ### The I/O map
 
 The instruction's 8-bit address selects one bit:
@@ -62,9 +79,12 @@ The instruction's 8-bit address selects one bit:
 | 0x40 - 0x47 | the eight `ui` pins as read, `P0-7` (`P0` is the chain's data-in pin, `P7` the run pin) |
 | 0x48 | RR |
 | 0x49, 0x4A | constant 0, constant 1 (`IEN ONE`, `OEN ONE` enable everything) |
-| 0x60 - 0x67 | the eight direct flops `D0-7`, read back as written: `D0-4` are the direct outputs `uo[7:3]`, `D5-7` three more storage bits with no pin (the decode rounded out) |
+| 0x60 - 0x64 | the five direct flops `D0-4`, the direct outputs `uo[7:3]`, read back as written |
+| 0x80 - 0xFF | a PSRAM bit, `M0-2047`: bit `{word[15:12], address[6:0]}`, a byte of the Pmod's first PSRAM (above) |
 
-Anything else reads 0. Outputs, storage and the direct outputs are cleared by reset.
+Anything else reads 0. Outputs, storage and the direct outputs are cleared by reset; the
+PSRAM's bytes are what the PSRAM holds (random at power-up: a program writes a bit before it
+reads it).
 
 ### The chain scan
 
@@ -74,8 +94,9 @@ output pins and one input pin, as on the LISA TTLC's chain board (one of its thr
 clocks move the output bits out on `uo[0]` and the input bits in on `ui[0]`, and a second
 latch pulse moves the 74HC595s' new bits to their outputs. The core holds while the scan
 runs, so a program's loop is "compute, `NOPO`, `NOPF`": every pass sees the inputs of its own
-scan and presents its outputs at the end of it. On the FPGA breakout at 24 MHz the 36-word
-test program runs a pass (three flash transactions and one scan) in 29 us.
+scan and presents its outputs at the end of it. On the FPGA breakout at 24 MHz the 70-word
+test program runs a pass (three flash transactions, twelve PSRAM accesses and one scan) in
+128 us; without PSRAM accesses a pass is about 30 us.
 
 ### Pins
 
@@ -85,14 +106,15 @@ test program runs a pass (three flash transactions and one scan) in 29 us.
 | `ui[6:1]` | direct inputs, `P1-6` |
 | `ui[7]` | run: low holds the core (and no scan starts) |
 | `uo[0]`, `uo[1]`, `uo[2]` | chain data out (to the first 74HC595), shift clock, latch |
-| `uo[7:3]` | direct outputs `D0-4` (`D5-7` have no pin) |
-| `uio[0]` CS, `uio[1]` SD0, `uio[3]` SCK | outputs to the flash (SD0 an input after the address) |
-| `uio[2]`, `uio[4]`, `uio[5]` | SD1, SD2, SD3: inputs |
-| `uio[6]` | the Pmod's first PSRAM's chip select: an output, high at all times |
+| `uo[7:3]` | direct outputs `D0-4` |
+| `uio[0]` CS, `uio[1]` SD0, `uio[3]` SCK | outputs to the flash and the PSRAM (SD0 an input after a command) |
+| `uio[2]`, `uio[4]`, `uio[5]` | SD1, SD2, SD3: inputs (SD1 is the PSRAM's SO too) |
+| `uio[6]` | the Pmod's first PSRAM's chip select: an output, high but during the fetch's accesses to it |
 
 In reset the flash's uio pins are inputs, so a host can program the flash while the design
-is held in reset; `uio[6]` is driven high at all times. In the container the tile is selected
-with `uio_in[7]` high, which also holds the QSPI Pmod's second PSRAM chip select high.
+is held in reset; `uio[6]` is driven high then, so the PSRAM never answers the host. In the
+container the tile is selected with `uio_in[7]` high, which also holds the QSPI Pmod's second
+PSRAM chip select high.
 
 ## How to test
 
@@ -102,10 +124,15 @@ target), release the reset with `ui[7]` high: the program streams from word 0 an
 follow the inputs at every `NOPO`.
 
 `test/io_test.asm` is the test program: the chain's inputs and the direct inputs to the
-outputs through every instruction class, a subroutine, a skipped and a taken jump:
+outputs through every instruction class, a subroutine, a skipped and a taken jump, and the
+PSRAM bits (written and read back in the first bank and the last bit, an `AND` operand,
+`IEN`'s source, a store `OEN` disables and one `SKZ` skips, which must leave their bits):
 
 ```
 out0 = in0 & in1    out1 = in2 | in3    out2 = in4 xnor in5    out7 = in6
+out8 = in11 (IEN from M77)    out9 = in9 & in10 (AND M2000)
+out10 = in8 (M10, the skipped STOC left it)    out11 = in7 (M9, the disabled STO left it)
+out12 = !ui4 (through M2047)    out13 = ui3 (through M5)
 out14 = D0 (read back)    out15 = in15 (through S0)    D0 = ui1    D1 = !ui2
 ```
 
@@ -125,17 +152,27 @@ The same design runs on the Tiny Tapeout demo board's iCE40UP5K breakout at 24 M
 latches its instruction on the falling clock edge, a half-cycle path that nextpnr makes
 24.5-26 MHz of): `make -C fpga` builds the bitstream with the OSS CAD Suite (the `fpga`
 workflow builds it too), `make -C fpga upload` copies it to the board's `/bitstreams`, and
-the two board tools take `--clock 24e6`. Result: PASS at 16 and 24 MHz, 2000 passes of the
-test program in 58 ms.
+the two board tools take `--clock 24e6`. Result: PASS at 16 and 24 MHz with the Pmod's
+first PSRAM holding the bits, 200 passes of the test program in 25.7 ms at 24 MHz.
+`tools/board_psram.py` drives that PSRAM from the board itself (ID, bytes, 03h and 0Bh
+reads) through the bitstream `make -C fpga PSRAM_HOST=1` builds, which leaves uio[6] an
+input in reset. Two things about the breakout: the wrapper drives uio[7] (the second
+PSRAM's select) high, since an unconnected pin came out as an output low and selected that
+PSRAM throughout; and a logic-analyzer lead on uio[0], the flash's CS, makes the flash abort
+its quad stream when all four data lines rise together, so probe the other pins only.
 
 ### The bench
 
 `test/`: cocotb on Icarus, the design with a flash model on its QSPI pins (`flash_model.v`:
 0x6B only, a nibble a falling SCK edge, a log of the transactions, and a check that CS falls
 a clock before the first SCK, the W25Q128's setup time, which the first FPGA run violated)
-holding the assembled `io_test.asm`, the chain modelled as two 74HC595 and two 74HC165,
-patterns on the chain's inputs and the direct pins, the outputs compared with the truth table
-after every scan, the run pin, the flash transactions counted. `make` runs the RTL;
+holding the assembled `io_test.asm`, a PSRAM model beside it (`psram_model.v`: Write 0x02
+and Fast Read 0x0B in SPI mode, the bytes starting as neither 0 nor 1, a log of the
+transactions, the same setup check on its select and a check that it is never held past
+tCEM), the chain modelled as two 74HC595 and two 74HC165, patterns on the chain's inputs and
+the direct pins, the outputs compared with the truth table after every scan and the PSRAM's
+bytes with what the program wrote (none it did not touch), the run pin, the flash and PSRAM
+transactions counted. `make` runs the RTL;
 `make -C harden gl RUN=runs/<tag>` the hardened netlist with the 7T library's models, every
 flop given a random power-up value first (`GL_INIT_SEED`: a synchronous reset that ABC
 folds into a flop's own cone never clears a simulated X; `census.py` lists what is still X
@@ -144,7 +181,9 @@ after reset).
 ## External hardware
 
 The [Tiny Tapeout QSPI Pmod](https://github.com/mole99/qspi-pmod) on the bidirectional port
-(its W25Q128 flash holds the program). A chain of two 74HC595 (outputs) and two 74HC165
+(its W25Q128 flash holds the program, its first PSRAM, an APS6404L on `uio[6]`, the 2048
+bits; the PSRAM wants 150 us after power-up before its first access and comes up in SPI
+mode, which is how the design addresses it). A chain of two 74HC595 (outputs) and two 74HC165
 (inputs) on `uo[2:0]` and `ui[0]`: the LISA TTLC's chain board, one lane, or any such
 registers with the latch pin shared (the 165s load while it is low, the 595s update on its
 rising edge). Switches on `ui[6:1]` and LEDs on `uo[7:3]` for the direct bits, a switch on

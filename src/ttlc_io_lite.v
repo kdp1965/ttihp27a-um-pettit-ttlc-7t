@@ -43,13 +43,17 @@ aligned to powers of two so the decode is a few bits wide:
    0x48          RR
    0x49          constant 0
    0x4A          constant 1
-   0x60 - 0x67   the eight direct flops: D0-4 are the direct outputs uo[7:3],
-                 D5-7 three more storage bits with no pin (the decode rounded
-                 out to eight, Ken 2026-12-30: the tile has the room)
+   0x60 - 0x67   the direct flops: D0-4 are the direct outputs uo[7:3], read
+                 back; with DIRECT_FLOPS 8 (l10) D5-7 are three more storage
+                 bits with no pin, with 5 (the design since the PSRAM bits,
+                 2026-12-30) 0x65 - 0x67 read 0
+   address[7]    a PSRAM bit (psram_sel): what it reads is the bit the fetch
+                 brought in for this instruction (psram_bit); a write to it
+                 is the fetch's, nothing is written here
 
-DIRECT_FLOPS 1 (the design): the direct flops are their own flops at
-0x60 - 0x67 and read back there.  DIRECT_FLOPS 0 (the l3 sizing variant):
-storage bits 0-4 are doubled onto the pins and 0x60 - 0x67 read 0.
+DIRECT_FLOPS 5 or 8 (the design): the direct flops are their own flops from
+0x60 and read back there.  DIRECT_FLOPS 0 (the l3 sizing variant): storage
+bits 0-4 are doubled onto the pins and 0x60 - 0x67 read 0.
 Everything else reads 0.  The outputs, the storage bits and the direct flops
 clear on reset.
 ==============================================================================
@@ -57,7 +61,7 @@ clear on reset.
 module ttlc_io_lite
 #(
    parameter STORAGE      = 32,              // Storage bits: 32 or 16
-   parameter DIRECT_FLOPS = 1                // uo[7:3]: their own flops, eight at 0x60 (1) or storage bits 0-4 (0)
+   parameter DIRECT_FLOPS = 5                // uo[7:3]: their own flops from 0x60 (5, or 8 with three storage-only) or storage bits 0-4 (0)
 )
 (
    input  wire          clk,                 // System clock
@@ -70,18 +74,23 @@ module ttlc_io_lite
    output reg  [15:0]   output_pins,         // The 16 outputs to the chain scan
    output reg           data_out,            // The bit read, to the MC14500B's DATA
    input  wire [7:0]    port_in,             // The ui pins
-   output wire [4:0]    port_out             // The direct outputs, uo[7:3]
+   output wire [4:0]    port_out,            // The direct outputs, uo[7:3]
+   input  wire          psram_sel,           // The instruction's address[7]: a PSRAM bit
+   input  wire          psram_bit            // ... the bit the fetch read for it
 );
 
    // The storage address width: 5 bits for 32 storage bits, 4 for 16
    localparam SW = STORAGE == 16 ? 4 : 5;
 
+   // The direct flops declared: at least the five pins (unused and removed with DIRECT_FLOPS 0)
+   localparam ND = DIRECT_FLOPS > 5 ? DIRECT_FLOPS : 5;
+
    reg  [STORAGE-1:0]   sto;                 // The storage bits
-   reg  [7:0]           direct;              // The direct flops: [4:0] the pins, [7:5] storage only
-   wire                 direct_sel;          // A direct flop addressed (0x60 - 0x67)
+   reg  [ND-1:0]        direct;              // The direct flops: [4:0] the pins, [7:5] storage only
+   wire                 direct_sel;          // A direct flop addressed (0x60 - 0x67, one that exists)
 
    // 0x60 - 0x67: address[6:3] = 1100
-   assign direct_sel = DIRECT_FLOPS != 0 && address[6:3] == 4'b1100;
+   assign direct_sel = DIRECT_FLOPS != 0 && address[6:3] == 4'b1100 && address[2:0] < DIRECT_FLOPS;
 
    // The direct output pins: the flops, or storage bits 0-4 in the sizing variant
    assign port_out   = DIRECT_FLOPS != 0 ? direct[4:0] : sto[4:0];
@@ -93,6 +102,9 @@ module ttlc_io_lite
    */
    always @*
    begin
+      if (psram_sel)
+         data_out = psram_bit;
+      else
       case (address[6:5])
          // 0x00 - 0x0F the outputs read back, 0x10 - 0x1F the inputs
          2'b00:   data_out = address[4] ? input_pins[address[3:0]] : output_pins[address[3:0]];
@@ -111,7 +123,8 @@ module ttlc_io_lite
 
    /*
    =============================================================
-   The writes: the outputs, the storage bits and the direct flops
+   The writes: the outputs, the storage bits and the direct flops (a
+   PSRAM bit's write is the fetch's)
    =============================================================
    */
    always @(posedge clk)
@@ -120,9 +133,9 @@ module ttlc_io_lite
       begin
          output_pins <= 16'h0;
          sto         <= {STORAGE{1'b0}};
-         direct      <= 8'h0;
+         direct      <= {ND{1'b0}};
       end
-      else if (mem_write)
+      else if (mem_write && !psram_sel)
       begin
          // 0x00 - 0x0F the outputs
          if (address[6:4] == 3'b000)

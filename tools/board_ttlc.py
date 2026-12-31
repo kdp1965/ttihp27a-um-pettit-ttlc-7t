@@ -8,7 +8,8 @@ Loads /bitstreams/tt_um_pettit_ttlc_7t.bin (fpga/ `make upload`), emulates the c
 state machines, clocks the design (16 MHz by default; the bitstream passes 24), releases the
 reset and runs test/io_test.asm's checks: every pattern on the chain's inputs and the direct
 inputs ui[6:1], the chain's outputs and the direct outputs uo[7:3] compared with the program's
-truth table, the run pin, then prints PASS or FAIL.  --program names the assembled program (the
+truth table (out8-13 go through bits in the Pmod's first PSRAM), the run pin, then prints PASS
+or FAIL.  --program names the assembled program (the
 truth table is io_test.asm's; another program gets its outputs printed, not checked).
 Needs mpremote.  PORT defaults to the first /dev/cu.usbmodem*.
 """
@@ -114,7 +115,9 @@ def direct():
 def expect(chain_in, ui):
     i = lambda b: (chain_in >> b) & 1
     u = lambda b: (ui >> b) & 1
-    out = (i(0) & i(1)) | ((i(2) | i(3)) << 1) | ((1 ^ i(4) ^ i(5)) << 2) | (i(6) << 7) | ((1 ^ u(4)) << 12) | (u(3) << 13) | (u(1) << 14) | (i(15) << 15)
+    out = ((i(0) & i(1)) | ((i(2) | i(3)) << 1) | ((1 ^ i(4) ^ i(5)) << 2) | (i(6) << 7)
+           | (i(11) << 8) | ((i(9) & i(10)) << 9) | (i(8) << 10) | (i(7) << 11)
+           | ((1 ^ u(4)) << 12) | (u(3) << 13) | (u(1) << 14) | (i(15) << 15))
     return out, u(1) | ((1 ^ u(2)) << 1)
 
 set_pattern(0, 0)
@@ -128,7 +131,8 @@ w = fresh_word()
 print("first scan: %%s" %% ("none in 200 ms" if w is None else "outputs %%04x direct %%02x" %% (w, direct())))
 check = %(check)d
 patterns = [(0x0000, 0x00), (0xFFFF, 0x7E), (0x0003, 0x02), (0x0004, 0x04), (0x0010, 0x00), (0x0030, 0x00),
-            (0x0040, 0x00), (0x8000, 0x02), (0x5555, 0x2A), (0xAAAA, 0x54), (0x1234, 0x00)]
+            (0x0040, 0x00), (0x8000, 0x02), (0x5555, 0x2A), (0xAAAA, 0x54), (0x1234, 0x00), (0x0E80, 0x08),
+            (0x0180, 0x10)]
 fails = 0
 for chain_in, ui in patterns:
     set_pattern(chain_in, ui)
@@ -162,10 +166,13 @@ passes = 0
 if %(passes)d:
     drain()
     t0 = time.ticks_us()
-    while passes < %(passes)d:
+    while passes < %(passes)d and time.ticks_diff(time.ticks_us(), t0) < 2000000:
         if sm_out.rx_fifo():
             sm_out.get(); passes += 1
-    print("%%d scans in %%d us" %% (passes, time.ticks_diff(time.ticks_us(), t0)))
+    if passes < %(passes)d:
+        print("only %%d scans in 2 s" %% passes); fails += 1
+    else:
+        print("%%d scans in %%d us" %% (passes, time.ticks_diff(time.ticks_us(), t0)))
 print("PASS" if fails == 0 else "FAIL %%d" %% fails)
 '''
 

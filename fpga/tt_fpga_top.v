@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // The player on the Tiny Tapeout FPGA breakout (iCE40UP5K, FabricFox pinout): the
 // shuttle's tt_fpga_top with the uio port narrowed to the TTLC-lite's seven pins: uio[6] is the
-// QSPI Pmod's first PSRAM's select, which the design holds high; uio[7] (the container's
-// select on the chip) is left an input here.
+// QSPI Pmod's first PSRAM's select, the design's output (the 2048 PSRAM bits); uio[7] (the
+// container's select on the chip, the Pmod's SECOND PSRAM's select) is driven high here, the
+// way the demo board holds the select.  Left as an unconnected inout it came out of yosys as
+// an output low: the second PSRAM was selected throughout, and the flash's stream to the
+// design broke after 32 bytes (2026-12-30).
 `default_nettype none
 
 module tt_fpga_top (
@@ -16,13 +19,30 @@ module tt_fpga_top (
   wire [6:0] uio_out;
   wire [6:0] uio_oe;
 
+  // PSRAM_HOST (make PSRAM_HOST=1, the _host bitstream): uio[6], the PSRAM's select, is an
+  // input while the design is in reset, so the board can drive the PSRAM itself
+  // (tools/board_psram.py); the design proper drives it high in reset
+`ifdef PSRAM_HOST
+  wire [6:0] uio_oe_pin = {uio_oe[6] & rst_n, uio_oe[5:0]};
+`else
+  wire [6:0] uio_oe_pin = uio_oe;
+`endif
   SB_IO #(
       .PIN_TYPE(6'b1010_01)
   ) uio_pin[6:0] (
       .PACKAGE_PIN(uio[6:0]),
-      .OUTPUT_ENABLE(uio_oe),
+      .OUTPUT_ENABLE(uio_oe_pin),
       .D_OUT_0(uio_out),
       .D_IN_0(uio_in)
+  );
+
+  // the second PSRAM deselected (the container's select pin on the chip, high for this tile)
+  SB_IO #(
+      .PIN_TYPE(6'b1010_01)
+  ) uio7_pin (
+      .PACKAGE_PIN(uio[7]),
+      .OUTPUT_ENABLE(1'b1),
+      .D_OUT_0(1'b1)
   );
 
   tt_um_pettit_ttlc_7t user_project (

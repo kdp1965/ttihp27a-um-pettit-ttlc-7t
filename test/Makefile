@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-DIRECT ?= 1
+DIRECT ?= 5
 PROJECT_SOURCES = tt_um_pettit_ttlc_7t.v ttlc_sfetch.v ttlc_io_lite.v ttlc_scan1.v mc14500b.v
 
 ifneq ($(GATES),yes)
@@ -45,7 +45,7 @@ COMPILE_ARGS    += -DDIRECT_FLOPS=$(DIRECT)
 export DIRECT
 
 # Include the testbench sources:
-VERILOG_SOURCES += $(PWD)/flash_model.v $(PWD)/tb.v
+VERILOG_SOURCES += $(PWD)/flash_model.v $(PWD)/psram_model.v $(PWD)/tb.v
 TOPLEVEL = tb
 
 # List test modules to run, separated by commas and without the .py suffix:

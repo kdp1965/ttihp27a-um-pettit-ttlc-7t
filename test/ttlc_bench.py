@@ -3,15 +3,21 @@
 and for the assembled tile's (ttihp27a-um-pettit-7t-projects/test/test.py, gate level).
 The testbench holds a flash model on the QSPI pins (flash_model.v, `flash`) that the bench
 fills with io_test.asm assembled (io_test_alias.asm for the DIRECT_FLOPS=0 variant,
-DIRECT=0), one 74HC595 / 74HC165 pair on the chain pins (`chain_in` the 16 inputs, `q595`
-the 16 outputs as latched, `nscan` the scans completed), the direct pins on `ui_drive`
-(ui[0] is the chain's) and `uio_drive` for the uio inputs the flash does not drive.
+DIRECT=0), the Pmod's first PSRAM on them too (psram_model.v, `psram`, its select uio[6]),
+one 74HC595 / 74HC165 pair on the chain pins (`chain_in` the 16 inputs, `q595` the 16
+outputs as latched, `nscan` the scans completed), the direct pins on `ui_drive` (ui[0] is
+the chain's) and `uio_drive` for the uio inputs the models do not drive.
 
   check_io                  every pattern through a whole pass of the program: the chain,
-                            the direct pins, the subroutine, the skip
+                            the direct pins, the subroutine, the skip, the PSRAM bits (the
+                            outputs computed through them, and the model's bytes: the six
+                            written, the two the disabled and the skipped stores left, no
+                            other touched)
   check_run_pin             ui[7] low holds the TTLC (no scan); high releases it
-  check_flash_transactions  the reads a pass: 3 with in6 = 0, 5 with in6 = 1; SCK never
-                            rose in the instant CS fell
+  check_flash_transactions  the reads a pass: 3 + 12 PSRAM restarts with in6 = 0, 5 + 12
+                            with in6 = 1; the PSRAM's 6 writes and 6 reads a pass; SCK
+                            never rose in the instant a select fell, no unknown command,
+                            no select held past tCEM
 """
 import os
 import random
@@ -112,16 +118,42 @@ def expect(chain_in, ui):
     """what io_test.asm computes from the 16 chain inputs and the direct pins: the 16 outputs and uo[7:3]"""
     i = lambda b: (chain_in >> b) & 1
     u = lambda b: (ui >> b) & 1
-    out = (i(0) & i(1)) | ((i(2) | i(3)) << 1) | ((1 ^ i(4) ^ i(5)) << 2) | (i(6) << 7) | ((1 ^ u(4)) << 12) | (u(3) << 13) | (u(1) << 14) | (i(15) << 15)
+    out = ((i(0) & i(1)) | ((i(2) | i(3)) << 1) | ((1 ^ i(4) ^ i(5)) << 2) | (i(6) << 7)
+           | (i(11) << 8) | ((i(9) & i(10)) << 9) | (i(8) << 10) | (i(7) << 11)
+           | ((1 ^ u(4)) << 12) | (u(3) << 13) | (u(1) << 14) | (i(15) << 15))
     direct = u(1) | ((1 ^ u(2)) << 1)
     return out, direct
+
+
+# the PSRAM bytes io_test.asm writes (bit n -> its value from the inputs), after a pass
+PSRAM_BITS = {5: lambda i, u: u(3), 2047: lambda i, u: 1 ^ u(4), 2000: lambda i, u: i(9), 77: lambda i, u: i(11),
+              9: lambda i, u: i(7), 10: lambda i, u: i(8)}
+
+
+def psram_init(n):
+    """the model's byte n before anything wrote it"""
+    return (n * 7 + 3) & 0xFF
+
+
+def check_psram_bytes(dut, chain_in, ui):
+    """the model's memory after a pass: the six bits as written (the disabled and the skipped
+    stores left M9 and M10 as the first stores wrote them), the bytes around them untouched"""
+    i = lambda b: (chain_in >> b) & 1
+    u = lambda b: (ui >> b) & 1
+    for n, f in PSRAM_BITS.items():
+        got = int(dut.psram.mem[n].value)
+        assert got == f(i, u), "chain_in %04x ui %02x: PSRAM byte %d is %02x, expected %d" % (chain_in, ui, n, got, f(i, u))
+    for n in (0, 4, 6, 8, 11, 76, 78, 128, 1999, 2001, 2046):
+        got = int(dut.psram.mem[n].value)
+        assert got == psram_init(n), "PSRAM byte %d written: %02x" % (n, got)
 
 
 async def check_io(dut):
     """every pattern through a whole pass of the program: the chain, the direct pins, the subroutine, the skip"""
     await start(dut)
     patterns = [(0x0000, 0x00), (0xFFFF, 0x7F), (0x0003, 0x02), (0x0004, 0x04), (0x0010, 0x00), (0x0030, 0x00),
-                (0x0040, 0x00), (0x8000, 0x02), (0x5555, 0x2A), (0xAAAA, 0x55), (0x1234, 0x01)]
+                (0x0040, 0x00), (0x8000, 0x02), (0x5555, 0x2A), (0xAAAA, 0x55), (0x1234, 0x01), (0x0E80, 0x08),
+                (0x0180, 0x10)]
     # the first scan (the program's first pass) sees the first pattern loaded at the start pulse;
     # a pattern's full effect is out after the NEXT pass: load it, let two scans go by, check
     await scan_done(dut)
@@ -135,6 +167,7 @@ async def check_io(dut):
         got_direct = (int(dut.uo_out.value) >> 3) & 0x1F
         assert got_out == out, "chain_in %04x ui %02x: outputs %04x, expected %04x" % (chain_in, ui, got_out, out)
         assert got_direct == direct, "chain_in %04x ui %02x: direct %02x, expected %02x" % (chain_in, ui, got_direct, direct)
+        check_psram_bytes(dut, chain_in, ui)
         dut._log.info("chain_in %04x ui %02x -> outputs %04x direct %02x ok", chain_in, ui, got_out, got_direct)
 
 
@@ -149,23 +182,28 @@ async def check_run_pin(dut):
     dut._log.info("released: scan %d", int(dut.nscan.value))
 
 
+PSRAM_WRITES, PSRAM_READS = 6, 6     # io_test.asm's accesses a pass (the disabled and the skipped stores are none)
+
+
 async def check_flash_transactions(dut):
-    """a pass is one read from 0 plus one per taken jump and return (three with in6 = 0, five with in6 = 1)"""
+    """a pass is one read from 0 plus one per taken jump and return (three with in6 = 0, five with
+    in6 = 1) plus one per PSRAM access (the stream restarts after it); the PSRAM sees the
+    program's six writes and six reads"""
     await start(dut)
-    dut.chain_in.value = 0x0000
-    await scan_done(dut)
-    await scan_done(dut)
-    n0 = int(dut.flash.ncmd.value)
-    await scan_done(dut)
-    per_pass = int(dut.flash.ncmd.value) - n0
-    dut._log.info("reads per pass with in6 = 0: %d", per_pass)
-    assert per_pass == 3, "expected 3 flash reads a pass (restart, jmp sub, rtn), got %d" % per_pass
-    dut.chain_in.value = 0x0040
-    await scan_done(dut)
-    await scan_done(dut)
-    n0 = int(dut.flash.ncmd.value)
-    await scan_done(dut)
-    per_pass = int(dut.flash.ncmd.value) - n0
-    dut._log.info("reads per pass with in6 = 1: %d", per_pass)
-    assert per_pass == 5, "expected 5 flash reads a pass (restart, jmp sub, rtn, jmp set7, jmp back), got %d" % per_pass
-    assert int(dut.flash.nsetup.value) == 0, "SCK rose as CS fell %d times" % int(dut.flash.nsetup.value)
+    for chain_in, jumps, what in ((0x0000, 3, "restart, jmp sub, rtn"), (0x0040, 5, "restart, jmp sub, rtn, jmp set7, jmp back")):
+        dut.chain_in.value = chain_in
+        await scan_done(dut)
+        await scan_done(dut)
+        n0 = int(dut.flash.ncmd.value)
+        w0, r0 = int(dut.psram.nwrite.value), int(dut.psram.nread.value)
+        await scan_done(dut)
+        per_pass = int(dut.flash.ncmd.value) - n0
+        writes, reads = int(dut.psram.nwrite.value) - w0, int(dut.psram.nread.value) - r0
+        dut._log.info("in6 = %d: %d flash reads, %d PSRAM writes, %d PSRAM reads a pass", chain_in >> 6, per_pass, writes, reads)
+        want = jumps + PSRAM_WRITES + PSRAM_READS
+        assert per_pass == want, "expected %d flash reads a pass (%s, %d PSRAM accesses), got %d" % (want, what, PSRAM_WRITES + PSRAM_READS, per_pass)
+        assert (writes, reads) == (PSRAM_WRITES, PSRAM_READS), "expected %d PSRAM writes and %d reads a pass, got %d and %d" % (PSRAM_WRITES, PSRAM_READS, writes, reads)
+    assert int(dut.flash.nsetup.value) == 0, "SCK rose as the flash's CS fell %d times" % int(dut.flash.nsetup.value)
+    assert int(dut.psram.nsetup.value) == 0, "SCK rose as the PSRAM's CS fell %d times" % int(dut.psram.nsetup.value)
+    assert int(dut.psram.nbad.value) == 0, "%d commands the PSRAM does not know" % int(dut.psram.nbad.value)
+    assert int(dut.psram.ncem.value) == 0, "the PSRAM's select held past tCEM %d times" % int(dut.psram.ncem.value)
