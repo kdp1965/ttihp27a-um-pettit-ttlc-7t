@@ -4,7 +4,7 @@ project:
   title:        "TTLC-lite: an MC14500B PLC from the QSPI Pmod's flash"
   author:       "Ken Pettit"
   discord:      "busy_courgette_50064"
-  description:  "Tiny Tapeout Logic Controller in a 1x2 micro tile: the ICU, QSPI instruction fetch, one 74HC595 / 74HC165 chain, 32 storage bits, 2048 bits in the Pmod's PSRAM"
+  description:  "Tiny Tapeout Logic Controller in a 1x2 micro tile: the ICU, QSPI instruction fetch, one 74HC595 / 74HC165 chain, 32 storage bits, 4096 bits in the Pmod's PSRAM, a second select for external I/O"
   language:     "Verilog"
   clock_hz:     50000000
   tiles:       "tall"
@@ -31,7 +31,7 @@ pinout:
   uo[4]: "direct output 1"
   uo[5]: "direct output 2"
   uo[6]: "direct output 3"
-  uo[7]: "direct output 4"
+  uo[7]: "external I/O CS (the XIO page bit)"
   uio[0]: "flash CS0"
   uio[1]: "flash SD0"
   uio[2]: "flash SD1 / PSRAM SO"

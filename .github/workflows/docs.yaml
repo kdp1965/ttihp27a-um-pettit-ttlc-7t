@@ -5,15 +5,59 @@ on:
   workflow_dispatch:
 
 jobs:
+  # The steps of TinyTapeout/tt-gds-action/docs@ttihp27a written out, with one
+  # addition: the shuttle's tools know the shuttle's tile sizes
+  # (tt/tech/ihp-sg13cmos5l/tile_sizes.yaml) and reject any other value of
+  # info.yaml's `tiles`; this design's tile is the 1x2 micro tile of the 7T
+  # projects container, `tall` (96.48 x 141.12 um, harden/def_template_tall.py),
+  # so that entry is added to the tools' table before they read info.yaml.
   docs:
     runs-on: ubuntu-26.04
+    env:
+      PDK: ihp-sg13cmos5l
     steps:
       - name: Checkout repo
         uses: actions/checkout@v7
         with:
           submodules: recursive
 
-      - name: Build docs
-        uses: TinyTapeout/tt-gds-action/docs@ttihp27a
+      - name: Checkout tt-support-tools repo
+        uses: actions/checkout@v7
         with:
-          pdk: ihp-sg13cmos5l # or ihp-sg13g2, the same as in gds.yaml
+          repository: TinyTapeout/tt-support-tools
+          path: tt
+          ref: main
+
+      - name: Setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install the tools' Python packages
+        run: pip install -r tt/requirements.txt
+
+      - name: The 1x2 micro tile in the tools' tile table
+        run: python tools/tt_tall_tile.py tt
+
+      - name: Check info.yaml and docs/info.md
+        run: ./tt/tt_tool.py --check-docs --pdk $PDK | tee -a ${GITHUB_STEP_SUMMARY}
+
+      - name: Install Pandoc
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y pandoc
+
+      - name: Install Typst
+        uses: typst-community/setup-typst@v5
+        with:
+          typst-version: '0.13.1'
+
+      - name: Create PDF
+        run: ./tt/tt_tool.py --create-pdf --pdk $PDK
+
+      - name: Archive PDF
+        uses: actions/upload-artifact@v7
+        with:
+          name: PDF
+          path: datasheet.pdf

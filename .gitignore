@@ -28,3 +28,6 @@ tt
 # the assembled test programs (make in test/ writes them)
 test/io_test*.bin
 test/io_test*.lst
+# the datasheet build (tt_tool.py --create-pdf, the docs workflow)
+datasheet.pdf
+docs/doc.typ
