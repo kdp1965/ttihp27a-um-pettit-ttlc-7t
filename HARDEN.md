@@ -372,7 +372,9 @@ upload` puts it back) and every upload is hash-checked since.
   at the slow one, every signoff count 0; global routing Metal2 84.6% / Metal3 61.4% /
   Metal4 26.9% (l10 72.5 / 45.7 / 14.6). `make check RUN=runs/l11` OK; gate level 3/3 from
   seeds 1 and 2 (`GL_INIT_SEED`). The FPGA bitstream: 525 LCs, 25.9 MHz (24 passes).
-  NOT promoted: `local_build/` is l8 until Ken's word.
+  PROMOTED to `local_build/` (Ken, 2026-12-30 evening, after the board test below: "Promote
+  l11 to local_build and the c8 assembly"); its views are the 7T projects tile's `macros/`
+  and that tile's `local_build/` is the c8 assembly with it. `docs/layout.png` is l11.
 - **On the breakout, with the real APS6404L** (the afternoon): `board_ttlc.py` PASS at 16
   and 24 MHz, all thirteen patterns with the six PSRAM-sourced outputs, 200 passes of the
   70-word program (twelve PSRAM accesses each) in 38.6 ms at 16 MHz and 25.7 ms at 24 MHz
