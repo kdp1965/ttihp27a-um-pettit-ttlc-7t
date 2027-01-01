@@ -32,6 +32,12 @@ The datasheet, `docs/info.md`, describes the instruction word, the fetch, the I/
 chain scan, the PSRAM and page bits, the pins and how to test the design. `HARDEN.md` is the
 log of every harden run.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/block_diagram_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/block_diagram.png">
+  <img alt="TTLC-lite block diagram" src="docs/block_diagram.png" width="780">
+</picture>
+
 ## What the design does
 
 - A program is a sequence of 16-bit words in the flash, one MC14500B instruction each, which
@@ -59,6 +65,20 @@ log of every harden run.
 | `uo[7]` | the external I/O device's chip select | The bits `X0` to `X2047` while `XIO` is set |
 | `uio[0]` CS, `uio[1]` SD0, `uio[2]` SD1, `uio[3]` SCK, `uio[4]` SD2, `uio[5]` SD3 | the QSPI flash | SD0, SD1 and SCK are the PSRAM's and the external device's SI, SO and SCK too |
 | `uio[6]` | the Pmod's first PSRAM's chip select | The 4096 bits `M0` to `M2047` on two pages |
+
+The two blocks with state of their own, the streaming fetch and the I/O block:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/fetch_diagram_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/fetch_diagram.png">
+  <img alt="The streaming fetch" src="docs/fetch_diagram.png" width="820">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/io_diagram_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/io_diagram.png">
+  <img alt="The I/O block" src="docs/io_diagram.png" width="780">
+</picture>
 
 ## Hardening
 

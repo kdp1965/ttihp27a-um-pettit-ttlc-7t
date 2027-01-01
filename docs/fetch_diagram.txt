@@ -1,0 +1,36 @@
+
+  the core                              +------------------------------------------------------+       the serial port
+                                        |                     State machine                    |
+  run               ------------------->| RESTART: both selects high for a clock, then         +-----> cs_n, the flash's select uio[0]
+  jmp, rtn, flag_f  ------------------->| CMD: the command, a bit per serial clock on SD0,     +-----> psram_cs_n, uio[6] or uo[7] by XIO
+  write, data_out   ------------------->| DUMMY: eight clocks, then DATA: a nibble per clock   +-----> sck, uio[3]
+                                        | from the flash, or PDATA: the PSRAM's byte on SD1,   |
+  ready, exec <-------------------------+ then HOLD while the word executes                    +--------------+
+                                        |                         {pb}                         |              |
+                                        +-+--+--------------------------------+----------------+              |
+                 ex, flag_f, rtn, jmp     |  |                                |                               | shift
+               +--------------------------+  |                                |                               |
+               v                             v                                v                               v
+  +--------------------------+    +------------------------------+    +--------------------+    +--------------------------------+
+  |        PC, 14 bits       |    |        Command shifter       |    |     Counter cnt    |    |      Word shifter, 16 bits     |
+  | +1 a word, 0 on NOPF,    | pc | flash: 6Bh and the word      |    | 6 bits: 32 or 40   |    | a nibble a clock from SD3-SD0; |<---- SD0-3 in
+  | stack[0] on RTN, the     +--->| address; PSRAM read: 0Bh,    |    | command bits,      |    | full: inst = word[11:0];       |
+  | target on a taken JMP;   |    | write: 02h and the byte,     |<---+ 8 dummy clocks,    +--->| the PSRAM byte on SD1: its     |
+  | the stack keeps pc + 2   |    | PG in address bit 11         |    | 4 nibbles, 8 bits  |    | last bit is psram_bit          +---> psram_bit
+  |           {pr}           |    |             {pt}             |    |        {pw}        |    |              {pr}              |
+  +--------------------------+    +-----+------------------------+    +--------------------+    +---+-----------------+----------+
+               ^                        |                 ^                                         |                 |
+               |                        v                 |                                         |                 v
+               |          sd0_out, sd0_oe: SD0, uio[1]    |                                         |      inst[11:0], the core's
+               |                            PG, the I/O block's page bit                            |
+               +------------------------------------------------------------------------------------+
+                                 the taken JMP's target: word[9:0] and the nibble
+
+                    <h4>The streaming fetch</h4>
+
+{:FILE theme light font-size 12 scale 1.0}
+{:pb blend cC0C0FF cE0E0FF text cBLK line cBLA border cBLK border-width 0}
+{:py blend cE0E090 cFFFFB0 stroke 1 text cBLK line cBLK}
+{:pr blend cFFC0C0 cFFE8E8 stroke 1 text cBLK line cBLK}
+{:pw blend cE8E8E8 cF8F8F8 stroke 1 text cBLK line cBLK}
+{:pt blend cE2C49C cFADCB4 stroke 1 text cBLK}

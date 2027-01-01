@@ -29,6 +29,8 @@ The design consists of:
 - A second chip select that sends the PSRAM transactions to an external I/O device, for
   2048 more inputs and 2048 more outputs per page.
 
+![TTLC-lite block diagram](block_diagram.png)
+
 ### The core and the instruction word
 
 The MC14500B core is the LISA repository's `mc14500b.v` with one fix: a `STO` or `STOC` that
@@ -79,6 +81,8 @@ and stops, with the chip select still low, while the core holds. A `JMP`, a `RTN
 edge. The fetch provides that clock, and the bench's flash model checks it on every
 transaction, because the first FPGA run violated it.
 
+![The streaming fetch](fetch_diagram.png)
+
 ### The I/O space
 
 The 8-bit address of an instruction selects one bit:
@@ -98,6 +102,8 @@ The 8-bit address of an instruction selects one bit:
 
 Any other address reads 0. The outputs, the storage bits, the direct outputs and the page bits
 are cleared by reset. The PSRAM's bytes are whatever the PSRAM holds.
+
+![The I/O block](io_diagram.png)
 
 ### The chain scan
 

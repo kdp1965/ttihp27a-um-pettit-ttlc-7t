@@ -1,0 +1,57 @@
+
+              +--------------------+    +--------------------+    +--------------------+
+              |    W25Q128 flash   |    |   APS6404L PSRAM   |    |    External I/O    |
+              |     the program    |    |      4096 bits     |    |       device       |
+              |        {pw}        |    |        {pw}        |    |        {pw}        |
+              +-------+------------+    +-------+------------+    +-------+------------+
+                      |                         |                         |
+                      | CS uio[0]               | CS uio[6]               | CS uo[7] (XIO set)
+                      | SD0-SD3, SCK            | SD0, SD1, SCK           | SD0, SD1, SCK
+                      |                         |                         |
+                      v                         v                         v
+              +------------------------------------------------------------------------+            +------------------------+
+              |                             Streaming fetch                            |    inst    |      MC14500B core     |
+              | the flash: Fast Read Quad Output (6Bh), one word in flight,            |   ready    |   one result bit, RR,  |
+  ui[7] run ->| the serial clock stopped while the core holds;                         +----------->|  the enables IEN, OEN, |
+              | the PSRAM or the external device: Fast Read 0Bh, Write 02h;            |<-----------+  sixteen instructions  |
+              | a 14-bit program counter and a one-deep stack                          |  JMP RTN   |                        |
+              |                                  {pb}                                  |    NOPF    |          {pr}          |
+              +------+-----------------------------------------------------------------+    exec    +----+-------------------+
+                     | PG, address bit 11 of the PSRAM accesses                                          | WRITE,      ^ DATA,
+                     | the PSRAM bit read for the instruction                                            | DATA_OUT,   | the bit read
+                     |                                                                                   | address     |
+                     |                                                                                   |             |
+                     v                                                                                   v             |
+              +--------------------------------------------------------------------------------------------------------+-----+
+              |                                            I/O space, 0x00 - 0xFF                                            |
+              | 16 outputs and 16 inputs on the chain, 32 storage bits, the direct inputs, RR, 0 and 1,                      |
+              | the page bits PG and XIO, the direct outputs D0-D3 with read back, the PSRAM bits M0-M2047                   |
+              |                                                     {py}                                                     |
+              +--------+-------------------------------------------------------------------------+-----------------+---------+
+                       |                 ^                           ^                           |                 |
+                       | 16 outputs      | 16 inputs                 |                           |                 |
+                       |                 |                           |                           |                 |
+                       |                 |                           |                           |                 |
+                       |                 |                           |                           |                 |
+                       |                 |                           |                           |                 |
+                       |                 |                           |                           v                 v
+                       v                 |                 ui[6:1] direct inputs   uo[6:3] direct outputs D0-D3
+              +--------------------------+-----------+                                               XIO steers the access select
+              |              Chain scan              +-----> uo[0] chain data out                     to uo[7] instead of uio[6]
+              | two 74HC595: the 16 outputs          +-----> uo[1] shift clock
+              | two 74HC165: the 16 inputs           +-----> uo[2] latch
+              |                 {pt}                 |<------ ui[0] chain data in
+              +--------------------------------------+
+                              ^
+                              |
+                              |
+            NOPO: the core's FLAG_O starts a scan
+
+                    <h4>TTLC-lite block diagram</h4>
+
+{:FILE theme light font-size 12 scale 1.0}
+{:pb blend cC0C0FF cE0E0FF text cBLK line cBLA border cBLK border-width 0}
+{:py blend cE0E090 cFFFFB0 stroke 1 text cBLK line cBLK}
+{:pr blend cFFC0C0 cFFE8E8 stroke 1 text cBLK line cBLK}
+{:pw blend cE8E8E8 cF8F8F8 stroke 1 text cBLK line cBLK}
+{:pt blend cE2C49C cFADCB4 stroke 1 text cBLK}
