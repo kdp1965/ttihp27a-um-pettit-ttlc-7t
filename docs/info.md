@@ -4,7 +4,7 @@ TTLC-lite is a programmable logic controller built around the MC14500B, Motorola
 industrial control unit of 1977. The processor's whole state is one result bit, each of its
 sixteen instructions reads or writes one bit of an I/O space, and its programs are the ladder
 logic of relays written out as loads, ANDs, ORs and stores. This design is the Tiny Tapeout
-Logic Controller of Ken's LISA chips cut down to fit the 1x2 micro tile of the
+Logic Controller of the LISA chips cut down to fit the 1x2 micro tile of the
 [7T projects tile](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects), a slot two
 micro tiles high, 96.48 x 141.12 um of IHP sg13cmos5l, hardened in Michael Bell's seven-track
 standard cell library (`sg13cmos5l7t`). The hardened design has 169 flip-flops and 10789 um2
