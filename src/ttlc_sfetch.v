@@ -1,51 +1,50 @@
 /*
 ==============================================================================
 ttlc_sfetch.v:  A streaming instruction fetch for the MC14500B from a QSPI
-                flash for a TTLC on the 1x2 micro tile.
-                Also supports bit-level read/write access to 2048 bits
-                of external storage in the PMODs' PSRAM A.
+                flash.  Also supports bit-level read/write access to 4096 bits
+                of external storage in the PMODs' PSRAM A or I/O device.
 
-The program is 16-bit words, one instruction each: {spare[3:0], address[7:0],
-opcode[3:0]}.  A jmp takes two words, its own and the target PC (a word
-address) in the next.  The PC is the word address; the flash byte address is
-{BASE, pc, 1'b0}.
+A program uses 16-bit words, one instruction each:
 
-Fast Read Quad Output (0x6B) as the player's streamer: CS low, the command
-and the 24-bit address on SD0 one bit per SCK, eight dummy clocks, then a
-nibble per SCK on SD0-3 for as long as CS stays low.  SCK runs only while a
-word is being assembled: when the core holds (a scan, run low) the clock
-stops with CS low, which a flash allows indefinitely.  A jump, a return or
-nopf raises CS and restarts the command at the new address.  No prefetch:
-a word takes 8 clocks at SCK = clk/2, the core 2 more.  inst is the
-word register itself (it stands still while the core holds it).
+    {spare[3:0], address[7:0], opcode[3:0]}
+   
+A jmp takes two words, its own and the target PC in the next.
+The PC is a word address (0, 1, 2) and the flash byte address is {BASE, pc, 1'b0}
+since each word is 2 bytes.
 
-The contract with the core is ttlc_fetch's: ISSUE presents inst with ready
-high, the core latches it at the falling edge when run is high; EXEC holds
-ready low for the clock the core executes in; at its end the PC moves once -
-the jump's target, the return, nopf's zero, or on by one (two over a skipped
-jmp: the fetch sees the jmp opcode and consumes the target word itself).
+Fetching from flash uses Fast Read Quad Output (0x6B):
+  - CS low
+  - 0x6B (the read command)
+  - 24-bit address on SD0 one bit per SCK
+  - Eight dummy clocks
+  - Read a nibble per SCK on SD0-3 for as long as CS stays low
+
+SCK runs only while a word is being assembled: when the core holds (a scan or
+run low) the clock stops with CS low, which a flash allows indefinitely.  A jump,
+a return or nopf (jump to address 0) raises CS and restarts the command at the new
+address.  It has no prefetch: a word takes 8 clocks at SCK = clk/2, the core 2 more.
+The signal `inst` stores the word during decode/execute.
+
+The contract with the core:
+ - ISSUE presents `inst` with ready high,
+ - The core latches it at the falling edge when run is high
+ - EXEC holds ready low for the clock the core executes in
+ - The PC moves once - a jump, a return, nopf's zero, or one by one (two over a skipped
+   jmp: the fetch sees the jmp opcode and consumes the target word itself).
 
 The PSRAM:  4096 bits in the Pmod's first PSRAM, in two pages of 2048.
+ - A word with address[7] set names a PSRAM bit: {word[15:12], address[6:0]}
+ - Kept as a byte (0 or 1) at address {pg, bit} - pg is the I/O module's storage page bit
+   (PG, 0x50), address bit 11 of the access.
+ - The fetch does the access on the same SPI port SD0 / SD1 / SCK with the PSRAM's select
+   (uio[6]) low and the flash's CS high.
+ - The top module decides to drive the PSRAM's CS or the I/O modules's CS low based on XIO
+ - When XIO is set, the transaction is decoded by an external device as expanded I/O
+ - Uses the same single-line SPI module as the flash accesses.
+ - Uses Fast Read 0x0B when an instruction read a bit (LD, LDC, AND, ANDC, OR, ORC, XNOR, IEN, OEN)
+ - Uses Write 0x2 when an instruction writes a bit (STO, STOC)
+ - The flash stream is restarted after the access.
 
-A word with address[7] set names a PSRAM bit, {word[15:12], address[6:0]}, kept as
-a byte (0 or 1) at address {pg, bit} - pg is the I/O module's storage page bit
-(PG, 0x50), address bit 11 of the access.  The fetch does the access on the same
-SD0 / SD1 / SCK with the PSRAM's select (uio[6]) low and the flash's CS high.
-The select the top drives low is the PSRAM's, or uo[7] when the I/O module's
-XIO bit (0x51) is set: the same transactions then reach an external device
-(an FPGA, a PIO) that decodes them as 2048 more inputs and outputs; psram_cs_n
-here is "the access select is low", the top steers it to the pin.
-It uses single-line SPI with the command shifter the flash uses: an instruction
-that reads its bit (LD, LDC, AND, ANDC, OR, ORC, XNOR, IEN, OEN) is held
-with ready low while Fast Read 0x0B (command, address, eight wait clocks,
-the byte on SD1) brings the bit into psram_bit, which the I/O module hands
-the core as DATA; a STO / STOC executes first and the write (0x02, the
-address, the byte) takes the bit the core wrote, only if the core's WRITE
-was up (a skipped or OEN-disabled store writes nothing).  Either way the
-stream from the flash is restarted at the PC afterwards, the way a jump
-restarts it: about 190 clocks for a read, 170 for a write.  A read
-instruction skipped by SKZ still fetches its bit (the core turns it into a
-NOPO itself).
 ==============================================================================
 */
 module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 1)
@@ -63,6 +62,7 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 1)
    input  wire            write,         // the core's WRITE (a STO / STOC executing with OEN)
    input  wire            data_out,      // the bit it writes
    input  wire            pg,            // the storage page: address bit 11 of a PSRAM access (PG, 0x50)
+
    // the flash, and the PSRAM on the same SD0 / SD1 / SCK
    output reg             cs_n,
    output reg             psram_cs_n,
@@ -98,6 +98,7 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 1)
    wire [63:0]    cmd_sh   = {cmd_addr, 24'd0};                          // indexed by ~cnt, in range for any cnt
    wire           cmd_end  = cnt == (psram && pwr ? 6'd39 : 6'd31);
    wire           op_is_jmp = inst[3:0] == 4'hc;
+
    // The word completing in S_DATA: its opcode is the nibble on sd_in, its address[7] is
    // word[7] before the shift.  A PSRAM bit an instruction reads (LD..XNOR, IEN, OEN)
    wire           nib_reads = (!sd_in[3] && |sd_in[2:0]) || sd_in[3:1] == 3'b101;
@@ -135,12 +136,14 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 1)
          if (ex)
          begin
             ex <= 1'b0;
+            // Test for program restart (jump to zero)
             if (flag_f)
             begin
                r_pc       <= {PCW{1'b0}};
                state      <= S_RESTART;
                have       <= 1'b0;
             end
+            // Test for a RET from subroutine
             else if (rtn)
             begin
                r_pc       <= stack[0];
@@ -149,13 +152,18 @@ module ttlc_sfetch #(parameter PCW = 14, BASE = 9'h000, DEPTH = 1)
             end
             else
             begin
+               // Increment the PC
                r_pc <= r_pc + 1'b1;
                have <= 1'b0;
+
+               // Check if this is a JMP opcode ... target PC is in the next word
                if (op_is_jmp)
                begin
                   tgt      <= 1'b1;               // the next word is the target
                   take_tgt <= jmp;                // taken, or skipped
                end
+
+               // When accessing PSRAM or Ext I/O, we have to restart the fetch after
                if (inst[11] && write)             // a store to a PSRAM bit: the write, then the flash again
                begin
                   wbit  <= data_out;

@@ -44,15 +44,14 @@ module ttlc_scan1
 );
 
    // Parameters
-   localparam integer DATA_WIDTH   = 16;    // Total data width for input and output
-   localparam integer SEG_WIDTH = 16;     // Width of each data segment
+   localparam integer DATA_WIDTH   = 16;     // Total data width for input and output
+   localparam integer SEG_WIDTH    = 16;     // Width of each data segment
    localparam [1:0]   IDLE         = 2'd0,
                       SHIFT_IO     = 2'd1,
                       LATCH        = 2'd2,
                       SHIFT_DONE   = 2'd3;
                       
    wire [15:0]             output_vec[2:0];
-//   wire [3:0]              output_idx;
 
    // Internal Registers for input buffer
    reg  [DATA_WIDTH-1:0]   input_buffer_reg;
@@ -70,7 +69,6 @@ module ttlc_scan1
                       15;                 // Default to 15 for clk_div == 2'b11
 
    assign output_vec[0] = output_buffer[15:0];
-//   assign output_idx    = 4'd15 - shift_count;
    assign data_out = output_vec[0][shift_count];
 
    // State Machine for controlling the process
@@ -103,9 +101,6 @@ module ttlc_scan1
                   state       <= LATCH;
                   after_state <= SHIFT_IO;
                   clk_count   <= max_count;
-//                  data_out[0] <= output_vec[0][15];
-//                  data_out[1] <= output_vec[0][15];
-//                  data_out[2] <= output_vec[0][15];
                end
                else
                   latch    <= 1'b1;
@@ -133,14 +128,6 @@ module ttlc_scan1
                   // Shifting input data in, and preparing output data
                   input_buffer_reg[SEG_WIDTH-1:0]             <= {input_buffer_reg[SEG_WIDTH-2:0], data_in};
                end
-
-               // Update output data at the falling edge of shift_clk
-//               if (shift_clk && clk_count == 0)  // Operate on rising edge of shift_clk
-//               begin  
-//                  data_out[0] <= output_vec[0][output_idx];
-//                  data_out[1] <= output_vec[1][output_idx];
-//                  data_out[2] <= output_vec[2][output_idx];
-//               end
 
                // Update the shift count
                if (shift_clk && clk_count == 0 && !last_clk)  // Operate on rising edge of shift_clk

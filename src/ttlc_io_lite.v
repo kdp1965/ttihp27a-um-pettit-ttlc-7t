@@ -44,23 +44,21 @@ aligned to powers of two so the decode is a few bits wide:
    0x49          constant 0
    0x4A          constant 1
    0x50          PG, the storage page: address bit 11 of the PSRAM accesses
-                 (2026-12-30 evening: 4096 bits in two pages)
    0x51          XIO: the PSRAM-range accesses go to the second select, uo[7],
                  instead of the PSRAM's (uio[6]): an external device decodes
                  the same SPI transactions as 2048 more inputs and outputs
-   0x60 - 0x67   the direct flops: D0-3 are the direct outputs uo[6:3], read
-                 back (uo[7] was D4 until the second select took the pin);
-                 with DIRECT_FLOPS 8 D4-7 are four more storage bits with
-                 no pin, with 4 (the design) 0x64 - 0x67 read 0
+   0x60 - 0x67   the direct flops: D0-3 are the direct outputs uo[6:3], read back 
+                 with DIRECT_FLOPS=8 D4-7 are four more storage bits with
+                 no pin, with DIRECT_FLOPS=4 (the design) 0x64 - 0x67 read 0
    address[7]    a PSRAM bit (psram_sel): what it reads is the bit the fetch
                  brought in for this instruction (psram_bit); a write to it
                  is the fetch's, nothing is written here
 
-DIRECT_FLOPS 4 or 8 (the design): the direct flops are their own flops from
-0x60 and read back there.  DIRECT_FLOPS 0 (the l3 sizing variant): storage
-bits 0-3 are doubled onto the pins and 0x60 - 0x67 read 0.
-Everything else reads 0.  The outputs, the storage bits, the direct flops and
-the page bits clear on reset.
+DIRECT_FLOPS 4 or 8 (the design):
+  the direct flops are their own flops from 0x60 and read back there.  
+  DIRECT_FLOPS 0: storage bits 0-3 are doubled onto the pins and 0x60 - 0x67 read 0.
+                  Everything else reads 0.  The outputs, the storage bits, the direct
+                  flops and the page bits clear on reset.
 ==============================================================================
 */
 module ttlc_io_lite

@@ -1,28 +1,59 @@
 /*
 ==============================================================================
-tt_um_pettit_ttlc_7t.v:  The sizing top of a TTLC for the 1x2 micro tile
-(2026-12-29): the MC14500B (the LISA repo's mc14500b.v), the streaming fetch
-from the QSPI Pmod's flash on uio[5:0], one 74HC595 / 74HC165 chain (16
-outputs, 16 inputs) on uo[2:0] / ui[0], 32 storage bits, the ui pins as
-direct inputs, four direct flops on uo[6:3] (read back), and 4096 bits in
-the Pmod's first PSRAM (2026-12-30): an instruction whose address[7] is set
-names one, {PG, word[15:12], address[6:0]}, and the fetch reads or writes
-it on the QSPI pins with the PSRAM's select (uio[6]) low, then restarts
-the stream from the flash.  Two page bits in the I/O map (2026-12-30
-evening): PG (0x50) is the PSRAM address's bit 11, XIO (0x51) sends those
-accesses to uo[7] instead of uio[6], the same SPI transactions for an
-external device (an FPGA, a PIO) to decode as 2048 inputs and outputs.
-   ui[0]    chain data in           uo[0]  chain data out
-   ui[7]    run (the TTLC halts low) uo[1]  shift clock
-   ui[7:0]  the direct inputs        uo[2]  latch
-   uio[0] CS0  uio[1] SD0  uio[2] SD1  uio[3] SCK  uio[4] SD2  uio[5] SD3
-   uio[6]   the Pmod's first PSRAM's select (high but for its accesses)
-   uo[7]    the external I/O device's select (high but for the XIO accesses)
+tt_um_pettit_ttlc_7t.v: Top level for the TTLC tile.
+
+Copyright 2026 by Ken Pettit <pettitkd@gmail.com>
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGE.
+
+A Tiny Tapeout Logic Controller (PLC) with the following features:
+
+ - MC14500B from the LISA repo
+ - Streaming fetch from the QSPI Pmod's flash
+ - One 74HC595 / 74HC165 shift-register chain (16 outputs, 16 inputs)
+ - 32 internal storage bits,
+ - Direct inputs on ui pins
+ - Four registered direct outputs with read back.
+ - 4096 bits external storage in PSRAM on the QSPI PMOD
+ - 4096 external Inputs and 4096 external Outputs using SPI bus
+ - Two page bits controlling the 4K external storage and I/O
+
+Chip Pins
+   ui_in[0]     chain data in
+   ui_in[6:1]   the direct inputs        
+   ui_in[7]     run (the TTLC halts low)
+   uo_out[0]    chain data out
+   uo_out[1]    chain shift clock
+   uo_out[2]    chain latch
+   uo_out[6:3]  the direct outputs
+   uo_out[7]    External I/O device's CS
+   uio[0]       flash CS0  
+   uio[5:1]     SD3,SD2,SCK,SD1,SD0
+   uio[6]       PSRAM CS 
 ==============================================================================
 */
 module tt_um_pettit_ttlc_7t
-#( parameter STORAGE = 32,                  // storage bits (a sizing knob: SYNTH_PARAMETERS)
-   parameter DIRECT_FLOPS = 4 )             // uo[6:3]: their own flops from 0x60 (4; 8 with four storage-only) or storage bits 0-3 (0, the l3 variant)
+#( parameter STORAGE = 32,                  // storage bits
+   parameter DIRECT_FLOPS = 4 )             // uo[6:3]
 (
    input  wire [7:0] ui_in,
    output wire [7:0] uo_out,
@@ -51,7 +82,11 @@ module tt_um_pettit_ttlc_7t
    wire        io_busy, scan_out, scan_latch, scan_clk;
    reg         scan_pend;
 
-   // A scan when a nopo executes; the core holds until it is done
+   // =====================================================================
+   // FLAG_O:  This flag is used to perform an I/O chian refresh.
+   //
+   // The chain scans when a nopo executes and the core holds until it is done
+   // =====================================================================
    wire core_run = ready && ui_in[7] && !io_busy && !FLAG_O && !scan_pend;
    always @(posedge clk)
    begin

@@ -94,12 +94,6 @@ module mc14500b
    We also latch the O and F flags on falling edge, so do them here also.
    ================================================================================
    */
-//   always @*
-//      if (r_skip)
-//         r_inst = 4'h0;
-//      else
-//         r_inst = inst_in;
-
    always @(negedge clk)
    begin
       if (RST)
@@ -261,7 +255,7 @@ module mc14500b
    the next one, so ttlc_io, sampling on the rising edge, sees it exactly
    once.  (TT07 made the same pulse from two flops resetting each other
    asynchronously, which the LibreLane flow's Yosys check reports as a logic
-   loop.)  Not for a sto / stoc that SKZ skips (2026-12-30): the instruction
+   loop.)  Not for a sto / stoc that SKZ skips: the instruction
    register takes a NOPO for it, but the strobe looked at the opcode on the
    bus alone and wrote the don't-care DATA_OUT - the TT07, ttsky26d and
    ttgfboat cores have that.
