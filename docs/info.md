@@ -31,7 +31,9 @@ The design consists of:
 
 ### The core and the instruction word
 
-The MC14500B core is the LISA repository's `mc14500b.v` unchanged. It holds the result
+The MC14500B core is the LISA repository's `mc14500b.v` with one fix: a `STO` or `STOC` that
+a taken `SKZ` skips no longer writes (the write strobe looked at the opcode on the bus instead
+of the instruction register, which the skip turns into a `NOPO`). It holds the result
 register RR, the input enable IEN and the output enable OEN, and executes one instruction per
 word:
 

@@ -13,8 +13,8 @@ Pmod one 16-bit word per instruction. Its I/O space is bit-addressed and holds 1
 and 16 inputs on one 74HC595 / 74HC165 chain, 32 storage bits, six direct inputs, four direct
 outputs with readback, 4096 bits more in the Pmod's first PSRAM, and a second chip select
 that sends those same accesses to an external device as 2048 more inputs and outputs per
-page. The core is the LISA repository's `mc14500b.v` with one fix: a `WRITE` followed by
-`SKZ` no longer writes.
+page. The core is the LISA repository's `mc14500b.v` with one fix: a `STO` or `STOC` that a
+taken `SKZ` skips no longer writes.
 
 The design is hardened for the **1x2 micro tile** of my 7T projects container
 ([ttihp27a-um-pettit-7t-projects](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects)),
@@ -67,14 +67,14 @@ configuration, `harden/configure.py`, are the container's. The recipe is `src/co
 with the ABC area script `src/abc_area.abc`, and `harden/*.json` are the overlays of the
 trials in HARDEN.md. The steps:
 
-1. `make -C harden pdk` overlays the 7T library of `lib/` on the PDK.
-2. `make -C harden harden TAG=<tag> [OVERLAY=<file>]` hardens the design on the tile.
-3. `make -C harden check RUN=runs/<tag>` is the container's gate on the result: the pins and
+1. Running `make -C harden pdk` overlays the 7T library of `lib/` on the PDK.
+2. Running `make -C harden harden TAG=<tag> [OVERLAY=<file>]` hardens the design on the tile.
+3. The target `make -C harden check RUN=runs/<tag>` is the container's gate on the result: the pins and
    the power straps where its slot expects them, and no Metal4 in the container's stripe
    lanes.
-4. `make -C harden gl RUN=runs/<tag>` runs the gate-level bench on the run's netlist.
-5. `make -C harden promote RUN=runs/<tag>` publishes the views in `local_build/`, which the
-   container copies into its `macros/`.
+4. Running `make -C harden gl RUN=runs/<tag>` puts the gate-level bench on the run's netlist.
+5. Running `make -C harden promote RUN=runs/<tag>` publishes the views in `local_build/`, which
+   the container copies into its `macros/`.
 
 The `gds` workflow hardens the same way on a GitHub runner. The published run is l12:
 
@@ -116,14 +116,14 @@ The script `test/census.py` lists the nets still X after reset.
 
 ## On the FPGA breakout
 
-1. `make -C fpga` builds the bitstream for the demo board's iCE40UP5K breakout with the OSS
-   CAD Suite, at 24 MHz. The core latches its instruction on the falling clock edge, so
+1. Running `make -C fpga` builds the bitstream for the demo board's iCE40UP5K breakout with
+   the OSS CAD Suite, at 24 MHz. The core latches its instruction on the falling clock edge, so
    nextpnr makes 24.5 to 26 MHz of it.
-2. `make -C fpga upload` copies the bitstream to the board's `/bitstreams`.
-3. `python3 tools/ttlc_asm.py test/io_test.asm -o io_test.bin` assembles the test program,
-   and `python3 tools/board_flash.py io_test.bin` programs it into the Pmod's flash through
+2. Running `make -C fpga upload` copies the bitstream to the board's `/bitstreams`.
+3. The command `python3 tools/ttlc_asm.py test/io_test.asm -o io_test.bin` assembles the test
+   program, and `python3 tools/board_flash.py io_test.bin` programs it into the Pmod's flash through
    the board, with the design in reset and its flash pins inputs.
-4. `python3 tools/board_ttlc.py --clock 24e6` emulates the chain with two PIO state machines
+4. The command `python3 tools/board_ttlc.py --clock 24e6` emulates the chain with two PIO state machines
    of the board's RP2, runs the program and checks the truth table on every pattern, the run
    pin included.
 
@@ -139,17 +139,13 @@ select breaks the flash's quad stream; probe the other pins (HARDEN.md, l11).
 
 ## Repository layout
 
-- `src/` holds the RTL (`tt_um_pettit_ttlc_7t.v` the top, `ttlc_sfetch.v` the fetch,
-  `ttlc_io_lite.v` the I/O space, `ttlc_scan1.v` the chain scan, `mc14500b.v` the core), the
-  LibreLane configuration, the ABC script and the SDC.
-- `docs/` is the datasheet, `info.md`, and the layout picture.
-- `test/` is the bench: `tb.v`, `test.py`, the flash and PSRAM models, the test programs
-  `io_test.asm` and `io_test_alias.asm`, and `census.py`.
-- `tools/` holds the assembler `ttlc_asm.py`, the board tools `board_flash.py`,
-  `board_ttlc.py` and `board_psram.py`, `tt_tall_tile.py` (which teaches the shuttle's tools
-  the tall tile's size for the docs and the preview render) and `pdk_overlay.py`.
-- `fpga/` is the breakout build: the wrapper, the pin file and the Makefile.
-- `harden/` holds the template, the configure script, the Makefile and the overlays; `runs/`
-  and the logs are gitignored.
-- `local_build/` is the published run: `gds/`, `lef/`, `nl/` and `pnl/`.
-- `lib/` is the sg13cmos5l7t library as its Build SCL workflow published it.
+| Path | Contents |
+| :------------- | :-------------------------------------------------------------------------------------------------- |
+| `src/` | The RTL (`tt_um_pettit_ttlc_7t.v` the top, `ttlc_sfetch.v` the fetch, `ttlc_io_lite.v` the I/O space, `ttlc_scan1.v` the chain scan, `mc14500b.v` the core), the LibreLane configuration, the ABC script and the SDC |
+| `docs/` | The datasheet `info.md` and the layout picture |
+| `test/` | The bench: `tb.v`, `test.py`, the flash and PSRAM models, the test programs `io_test.asm` and `io_test_alias.asm`, and `census.py` |
+| `tools/` | The assembler `ttlc_asm.py`, the board tools `board_flash.py`, `board_ttlc.py` and `board_psram.py`, `tt_tall_tile.py` (which teaches the shuttle's tools the tall tile's size for the docs and the preview render) and `pdk_overlay.py` |
+| `fpga/` | The breakout build: the wrapper, the pin file and the Makefile |
+| `harden/` | The template, the configure script, the Makefile and the overlays; `runs/` and the logs are gitignored |
+| `local_build/` | The published run: `gds/`, `lef/`, `nl/` and `pnl/` |
+| `lib/` | The sg13cmos5l7t library as its Build SCL workflow published it |
