@@ -1,37 +1,39 @@
-                                     the instruction: address[6:0] = inst[10:4], inst[11] = a PSRAM bit
-                                                                      |
-                                                                      |
-                                                                      v
-                                  +----------------------------------------------------------------------------+
-                                  |                               Address decode                               |
-                                  | 0x00-0x0F OUT   0x10-0x1F IN   0x20-0x3F S   0x40-0x47 P                   |
-                                  | 0x48 RR   0x49 ZERO   0x4A ONE   0x50 PG   0x51 XIO                        |
-                                  | 0x60-0x63 D   anything else reads 0; inst[11] selects the PSRAM bit        |
-                                  |                                    {py}                                    |
-                                  +---------------+-------------------------------------------------+----------+
-                                                  |                                                 |
-                                                  | read select                                     | write enable
-                                                  |                                                 |
-                                                  v                                                 v
-                                  +------------------------------------------+      +--------------------------------+
-                                  |                 Read mux                 |      |          The registers         |
-  IN0-IN15, the chain scan ------>| OUT, S, D, PG and XIO read back;         |      | OUT0-OUT15: 16 flops           |<----- WRITE & exec
-  ui[7:0] as P0-P7         ------>| IN from the chain scan; P, the ui        |      | S0-S31: 32 flops               |<----- DATA_OUT
-                                  | pins; RR; the constants 0 and 1;         |<-----+ D0-D3: 4 flops, uo[6:3]        |
-  RR, the core's result    ------>| M: the bit the fetch read (inst[11])     |      | PG and XIO: the page bits      |
-  psram_bit, the fetch's   ------>|                   {pb}                   |      | all cleared by reset           +-----> PG, XIO
-                                  +---------------------+--------------------+      |              {pr}              |
-                                                        |                           +-------+-----------------+------+
-                                                        v                                   |                 |
-                                         DATA: the bit read, to the core                    v                 |
-                                                                              OUT0-OUT15 to the chain scan    v
-                                                                                                      D0-D3 on uo[6:3]
 
-                    <h4>The I/O block</h4>
+                                  {pt}        
+   +-------------+  0x00-0x0F   /-----------------\     +--------------+
+   |             |<------------>|  Chain Output   +---->|              |
+   |             |              |    Flops x16    |     |    Chain     |
+   |             |              \-----------------/     |     Scan     |
+   |             |  0x10-0x1F   /-----------------\     |    Module    |
+   |             |<-------------+   Chain Input   |<----+              |
+   |             |              |{py}Flops x16    |     |{pb}          |
+   |     I/O     |              \-----------------/     +--------------+
+   |   Decode    |  0x20-0x3F   /-----------------\ 
+   |             |<------------>|   32 Storage    | 
+   |   {pb}      |              |{pr}Bit Flops    | 
+   |             |              \-----------------/                
+   |             |  0x40-0x47   /-----------------\                
+   |             |<-------------+    8 Direct     |<------ ui_in[7:0] 
+   |             |              |{py} Inputs      |                
+   |             |              \-----------------/                
+   |             |
+   |             |  0x48-0x4A   /-----------------\                
+   |             |<-------------+   0x48: RR      |                
+   |             |              |   0x49: 0   {pw}|                
+   |             |              |   0x4A: 1       |                
+   |             |              \-----------------/                
+   |             |
+   |             |  0x50-0x51   /-----------------\                
+   |             |<-------------+   0x50: PG  {pr}|                
+   |             |              |   0x51: XIO     |                
+   |  addr[7]:   |              \-----------------/                
+   |    PSRAM    |
+   |             |  0x60-0x63   /-----------------\                
+   |             |<------------>|  4 Direct Out   +------> uo_out[6:3]
+   |             |          {py}|    Bit Flops    |                
+   +-------------+              \-----------------/                
+                                                                   
+                     <h3>The I/O block</h3>
 
 {:FILE theme light font-size 12 scale 1.0}
-{:pb blend cC0C0FF cE0E0FF text cBLK line cBLA border cBLK border-width 0}
-{:py blend cE0E090 cFFFFB0 stroke 1 text cBLK line cBLK}
-{:pr blend cFFC0C0 cFFE8E8 stroke 1 text cBLK line cBLK}
-{:pw blend cE8E8E8 cF8F8F8 stroke 1 text cBLK line cBLK}
-{:pt blend cE2C49C cFADCB4 stroke 1 text cBLK}
+{# vim: set nowrap :}
