@@ -1,6 +1,6 @@
 ## How it works
 
-TTLC-lite is a small programmable logic controller (PLC). It reads inputs, evaluates a logic
+TTLC is a small programmable logic controller (PLC). It reads inputs, evaluates a logic
 program, drives outputs and repeats. The processor is a Verilog version of the Motorola
 MC14500B, a 1-bit CPU from 1977 with sixteen instructions. Each instruction works on a single
 bit, and the running result is kept in a 1-bit accumulator called the Result Register (RR).
@@ -18,7 +18,7 @@ it one instruction at a time. Everything a program can read or write is a number
 | External I/O | 4096 in + 4096 out | Optional SPI device, such as an FPGA, with its own chip select |
 | Program | 16K words | 32 KB of flash, one or two words per instruction |
 
-![TTLC-lite block diagram](block_diagram.png)
+![TTLC block diagram](block_diagram.png)
 
 ### A first program
 
@@ -26,13 +26,13 @@ This program is a motor start/stop latch. A press of START turns the motor on, a
 until STOP is pressed.
 
 ```
-        NOPO               ; scan: send OUT0 to the chain, read IN0 and IN1
-        LD   IN0           ; RR = START button
-        OR   OUT0          ; ...or the motor is already running
-        ANDC IN1           ; ...and the STOP button is not pressed
-        STO  OUT0          ; motor output, sent by the next scan
-        STO  D0            ; same value on pin uo[3], immediately
-        NOPF               ; start again from the top
+        NOPO       ; scan: send OUT0 to the chain, read IN0 and IN1
+        LD   IN0   ; RR = START button
+        OR   OUT0  ; ...or the motor is already running
+        ANDC IN1   ; ...and the STOP button is not pressed
+        STO  OUT0  ; motor output, sent by the next scan
+        STO  D0    ; same value on pin uo[3], immediately
+        NOPF       ; start again from the top
 ```
 
 Two instructions that do nothing on the original MC14500B control the loop here. `NOPO` runs an
@@ -127,11 +127,11 @@ access goes. This example copies chain input 13 to external output 5:
 
 ```
         LD   ONE
-        STO  XIO           ; select the external device
-        LD   IN13          ; on-chip bits are still available
-        STO  X5            ; write external output 5
+        STO  XIO   ; select the external device
+        LD   IN13  ; on-chip bits are still available
+        STO  X5    ; write external output 5
         LD   ZERO
-        STO  XIO           ; back to the PSRAM
+        STO  XIO   ; back to the PSRAM
 ```
 
 The device must act as an SPI mode 0 slave that understands two commands:
@@ -208,17 +208,17 @@ The I/O block decodes the address and connects the processor to the selected bit
 | `uio[3]` | Output | SCK | Serial clock for all three devices |
 | `uio[4]`, `uio[5]` | Input | SD2, SD3 | Flash only |
 | `uio[6]` | Output | PSRAM chip select | Active low |
-| `uio[7]` | Input | Design select | Belongs to the shared tile; high selects TTLC-lite |
+| `uio[7]` | Input | Design select | Belongs to the shared tile; high selects TTLC |
 
 During reset the flash pins are inputs, so the demo board can program the flash. Both other chip
 selects are held high.
 
 ## How to test
 
-TTLC-lite is one of three designs on a shared tile, the
+TTLC is one of three designs on a shared tile, the
 [7T projects tile](https://github.com/kdp1965/ttihp27a-um-pettit-7t-projects). Pin `uio[7]` must
 be high to select it. Run the commands below from the
-[TTLC-lite repository](https://github.com/kdp1965/ttihp27a-um-pettit-ttlc-7t). The flash tool
+[TTLC repository](https://github.com/kdp1965/ttihp27a-um-pettit-ttlc-7t). The flash tool
 needs the Python package `mpremote`.
 
 1. Save the motor program above as `motor.asm` and assemble it:

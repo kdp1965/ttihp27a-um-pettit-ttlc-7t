@@ -19,5 +19,12 @@ all: $(PNGS) $(DARK_PNGS)
 %.png: %.txt
 	$(ASCEE) -f png $<
 
+# The datasheet PDF sizes a picture by its DPI, up to the full text width.  This diagram is
+# nearly square and would fill a page; 240 DPI makes it 3.75 inches wide.  GitHub ignores
+# the setting.  sips comes with macOS.
+io_diagram.png: io_diagram.txt
+	$(ASCEE) -f png $<
+	sips -s dpiWidth 240 -s dpiHeight 240 $@ > /dev/null
+
 info:
 	@echo $(PNGS) $(DARK_PNGS)

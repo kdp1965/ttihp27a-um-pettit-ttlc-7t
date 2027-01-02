@@ -32,7 +32,6 @@
   |      two 74HC165: the 16 inputs       |<----- ui[0] chain data in
   +---------------------------------------+ 
 
-                                   <h2>TTLC-lite block diagram</h2>
 
 {:FILE theme light font-size 11 scale 1.0}
 {# vim: set nowrap :}

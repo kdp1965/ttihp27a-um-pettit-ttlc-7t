@@ -25,7 +25,6 @@
                |                                             JMP's target: word[9:0] and the nibble |                              
                +------------------------------------------------------------------------------------+                       
                                                                                      
-                                                   <h3>The streaming fetch</h3>
 
 {:FILE theme light font-size 12 scale 1.0}
 {:pb line cBLK}

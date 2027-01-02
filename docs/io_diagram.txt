@@ -33,7 +33,6 @@
    |             |          {py}|    Bit Flops    |                
    +-------------+              \-----------------/                
                                                                    
-                     <h3>The I/O block</h3>
 
 {:FILE theme light font-size 12 scale 1.0}
 {# vim: set nowrap :}
