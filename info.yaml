@@ -1,7 +1,7 @@
-# The TTLC-lite for the 1x2 micro tile: the MC14500B, a streaming fetch from the QSPI
+# The TTLC for the 1x2 micro tile: the MC14500B, a streaming fetch from the QSPI
 # Pmod's flash, one 74HC595 / 74HC165 chain, 32 storage bits (sizing-grade RTL, 2026-12-29)
 project:
-  title:        "TTLC-lite: an MC14500B PLC from the QSPI Pmod's flash"
+  title:        "TTLC: an MC14500B PLC from the QSPI Pmod's flash"
   author:       "Ken Pettit"
   discord:      "busy_courgette_50064"
   description:  "Tiny Tapeout Logic Controller in a 1x2 micro tile: the ICU, QSPI instruction fetch, one 74HC595 / 74HC165 chain, 32 storage bits, 4096 bits in the Pmod's PSRAM, a second select for external I/O"
