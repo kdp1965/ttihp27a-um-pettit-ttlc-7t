@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """pdk/: the ciel IHP PDK with Michael Bell's sg13cmos5l7t library overlaid.
 
 Every entry of the PDK is a symlink into the ciel install except the directories

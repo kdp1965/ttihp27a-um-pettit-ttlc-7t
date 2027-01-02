@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """The numbers of a run as a Markdown table (the gds workflow's step summary).
     python3 tools/ci_summary.py runs/<TAG>
 """
