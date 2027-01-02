@@ -33,3 +33,5 @@ datasheet.pdf
 docs/doc.typ
 gds_render.png
 gds_render_preview.svg
+# the layout log stays local
+HARDEN.md

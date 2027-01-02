@@ -98,8 +98,6 @@ Results for the published layout, in `local_build/`:
 | Setup slack at 50 MHz | +3.14 ns, slow corner |
 | Hold slack | +0.123 ns, fast corner |
 
-[`HARDEN.md`](HARDEN.md) is the full log of layout experiments.
-
 <img alt="TTLC layout" src="docs/layout.png" width="480">
 
 ## Repository layout
