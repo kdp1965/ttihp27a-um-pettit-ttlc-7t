@@ -48,7 +48,8 @@ registers.
 
 ```
 pip install -r test/requirements.txt
-make -C test
+cd test
+make
 ```
 
 ## Run it on an FPGA
